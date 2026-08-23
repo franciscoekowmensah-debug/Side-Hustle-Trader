@@ -93,8 +93,8 @@ function loadUsers() {
                         <td><strong>#${user.id}</strong></td>
                         <td>${user.name}</td>
                         <td>${user.email}</td>
-                        <td>GHC ${user.balance.toFixed(2)}</td>
-                        <td>GHC ${user.earnings.toFixed(2)}</td>
+                        <td>$${user.balance.toFixed(2)}</td>
+                        <td>$${user.earnings.toFixed(2)}</td>
                         <td>${user.invites_count}</td>
                         <td>${roleBadge}</td>
                         <td class="text-end">
@@ -168,7 +168,7 @@ function loadDeposits() {
                         <td><strong>#${deposit.id}</strong></td>
                         <td>${deposit.user_name}</td>
                         <td>${deposit.user_email}</td>
-                        <td><strong>GHC ${deposit.amount.toFixed(2)}</strong></td>
+                        <td><strong>$${deposit.amount.toFixed(2)}</strong></td>
                         <td><code>${deposit.wallet_address}</code></td>
                         <td>${formattedDate}</td>
                         <td>${statusBadge}</td>
@@ -222,7 +222,7 @@ function viewUserDetails(userId) {
                 : `<ul class="list-group">
                     ${user.investments.map(i => `
                         <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <span><strong>${i.plan_name}</strong> - Amount: GHC ${i.amount} (Yield: GHC ${i.daily_return}/day)</span>
+                                <span><strong>${i.plan_name}</strong> - Amount: $${i.amount} (Yield: $${i.daily_return}/day)</span>
                             <span class="badge bg-primary rounded-pill">${new Date(i.date_created).toLocaleDateString()}</span>
                         </li>
                     `).join('')}
@@ -233,7 +233,7 @@ function viewUserDetails(userId) {
                 : `<ul class="list-group">
                     ${user.withdrawals.map(w => `
                         <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <span>Amount: GHC ${w.amount} - Status: <strong>${w.status}</strong></span>
+                            <span>Amount: $${w.amount} - Status: <strong>${w.status}</strong></span>
                             <span class="badge bg-secondary rounded-pill">${new Date(w.date_created).toLocaleDateString()}</span>
                         </li>
                     `).join('')}
@@ -256,8 +256,8 @@ function viewUserDetails(userId) {
                     <div class="col-md-6">
                         <h6>Financial Summary</h6>
                         <table class="table table-bordered">
-                            <tr><th>Current Balance</th><td><strong>GHC ${user.balance.toFixed(2)}</strong></td></tr>
-                            <tr><th>Total Earnings</th><td>GHC ${user.earnings.toFixed(2)}</td></tr>
+                            <tr><th>Current Balance</th><td><strong>$${user.balance.toFixed(2)}</strong></td></tr>
+                            <tr><th>Total Earnings</th><td>$${user.earnings.toFixed(2)}</td></tr>
                             <tr><th>Invites Count</th><td>${user.invites_count}</td></tr>
                         </table>
                         
@@ -322,9 +322,19 @@ function approveDeposit(depositId) {
 }
 
 function rejectDeposit(depositId) {
-    confirmDialog('Are you sure you want to reject this deposit request?').then(confirmed => {
-        if (!confirmed) return;
-        fetch(`/api/admin/deposits/reject/${depositId}`, { method: 'POST' })
+    inputDialog('Why is this deposit being rejected?', 'Reject deposit', 'Enter the reason').then(reason => {
+        if (!reason) {
+            showToast('A rejection reason is required.', 'warning');
+            return;
+        }
+
+        confirmDialog('Are you sure you want to reject this deposit request?').then(confirmed => {
+            if (!confirmed) return;
+            fetch(`/api/admin/deposits/reject/${depositId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ reason })
+            })
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
@@ -338,5 +348,6 @@ function rejectDeposit(depositId) {
                 console.error(err);
                 showToast('Error rejecting deposit.', 'error');
             });
+        });
     });
 }

@@ -61,8 +61,9 @@ app.post('/api/auth/register', (req, res) => {
             return res.status(500).json({ error: 'Encryption error.' });
         }
         
-        const sql = `INSERT INTO users (name, email, password) VALUES (?, ?, ?)`;
-        db.run(sql, [name, email, hashedPassword], function(err) {
+        const { referrerId } = req.body;
+        const sql = `INSERT INTO users (name, email, password, referrer_id) VALUES (?, ?, ?, ?)`;
+        db.run(sql, [name, email, hashedPassword, referrerId || null], function(err) {
             if (err) {
                 if (err.message.includes('UNIQUE')) {
                     return res.status(400).json({ error: 'Email already exists.' });
@@ -73,26 +74,9 @@ app.post('/api/auth/register', (req, res) => {
             // Log user in automatically after register
             req.session.userId = this.lastID;
             
-            // Process referral if referrerId is provided and is not the registering user themselves
-            const { referrerId } = req.body;
-            if (referrerId && Number(referrerId) !== this.lastID) {
-                db.run(`UPDATE users SET invites_count = invites_count + 1 WHERE id = ?`, [referrerId], function(err) {
-                    if (!err) {
-                        // Retrieve the new invites_count to dynamically update tier
-                        db.get(`SELECT invites_count FROM users WHERE id = ?`, [referrerId], (err, row) => {
-                            if (!err && row) {
-                                const newCount = row.invites_count;
-                                let newTier = 'Level 1';
-                                if (newCount >= 12) newTier = 'Level 5';
-                                else if (newCount >= 8) newTier = 'Level 4';
-                                else if (newCount >= 4) newTier = 'Level 3';
-                                else if (newCount >= 1) newTier = 'Level 2';
-                                
-                                db.run(`UPDATE users SET tier_level = ? WHERE id = ?`, [newTier, referrerId]);
-                            }
-                        });
-                    }
-                });
+            // If they referred themselves, set referrer_id to null
+            if (referrerId && Number(referrerId) === this.lastID) {
+                db.run(`UPDATE users SET referrer_id = NULL WHERE id = ?`, [this.lastID]);
             }
             
             res.json({ success: true, message: 'Registration successful!' });
@@ -168,8 +152,50 @@ app.get('/api/auth/me', (req, res) => {
                 });
             });
         });
+
     });
 });
+
+// User notifications
+app.get('/api/notifications', (req, res) => {
+    if (!req.session.userId) {
+        return res.status(401).json({ error: 'Unauthorized.' });
+    }
+
+    db.all(`SELECT id, type, title, message, is_read, date_created
+            FROM notifications WHERE user_id = ? ORDER BY date_created DESC LIMIT 50`,
+        [req.session.userId], (err, notifications) => {
+            if (err) {
+                return res.status(500).json({ error: 'Failed to retrieve notifications.' });
+            }
+            res.json({
+                success: true,
+                notifications,
+                unread_count: notifications.filter(notification => !notification.is_read).length
+            });
+        }
+    );
+});
+
+app.post('/api/notifications/:id/read', (req, res) => {
+    if (!req.session.userId) {
+        return res.status(401).json({ error: 'Unauthorized.' });
+    }
+
+    db.run(`UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?`,
+        [req.params.id, req.session.userId], function(err) {
+            if (err) {
+                return res.status(500).json({ error: 'Failed to update notification.' });
+            }
+            res.json({ success: true });
+        }
+    );
+});
+
+function createNotification(userId, type, title, message, callback) {
+    db.run(`INSERT INTO notifications (user_id, type, title, message) VALUES (?, ?, ?, ?)`,
+        [userId, type, title, message], callback);
+}
 
 // Update Profile
 app.post('/api/profile/update', (req, res) => {
@@ -233,15 +259,24 @@ app.post('/api/payment/delete/:id', (req, res) => {
 });
 
 // Make an Investment
+const investmentPlanPrices = {
+    Regular: 15,
+    Silver: 20,
+    Bronze: 35,
+    Gold: 40,
+    Diamond: 55
+};
+
 app.post('/api/invest', (req, res) => {
     if (!req.session.userId) {
         return res.status(401).json({ error: 'Unauthorized.' });
     }
     
     const { plan_name, amount } = req.body;
-    const planAmount = parseFloat(amount);
+    const planAmount = investmentPlanPrices[plan_name];
+    const requestedAmount = amount === undefined ? planAmount : parseFloat(amount);
     
-    if (!plan_name || isNaN(planAmount) || planAmount <= 0) {
+    if (!planAmount || requestedAmount !== planAmount) {
         return res.status(400).json({ error: 'Invalid investment details.' });
     }
     
@@ -266,7 +301,7 @@ app.post('/api/invest', (req, res) => {
             db.run(`INSERT INTO investments (user_id, plan_name, amount, daily_return) VALUES (?, ?, ?, ?)`, 
                 [req.session.userId, plan_name, planAmount, dailyReturn]);
                 
-            res.json({ success: true, message: `Successfully invested GHC ${planAmount} in ${plan_name} plan!` });
+            res.json({ success: true, message: `Successfully invested $${planAmount} in ${plan_name} plan!` });
         });
     });
 });
@@ -301,7 +336,7 @@ app.post('/api/withdraw', (req, res) => {
             db.run(`INSERT INTO withdrawals (user_id, amount, status) VALUES (?, ?, 'completed')`, 
                 [req.session.userId, withdrawAmount]);
                 
-            res.json({ success: true, message: `Successfully withdrew GHC ${withdrawAmount}!` });
+            res.json({ success: true, message: `Successfully withdrew $${withdrawAmount}!` });
         });
     });
 });
@@ -325,7 +360,7 @@ app.post('/api/earnings/tick', (req, res) => {
                     if (err) {
                         return res.status(500).json({ error: 'Simulation update failed.' });
                     }
-                    res.json({ success: true, added: totalReturn, message: `Simulated daily returns added: GHC ${totalReturn}` });
+                    res.json({ success: true, added: totalReturn, message: `Simulated daily returns added: $${totalReturn}` });
                 });
         } else {
             res.json({ success: true, added: 0, message: 'No active investments to generate yields. Please invest first!' });
@@ -352,7 +387,7 @@ app.post('/api/deposit/crypto', (req, res) => {
             if (err) {
                 return res.status(500).json({ error: 'Failed to submit deposit confirmation.' });
             }
-            res.json({ success: true, message: `Deposit request submitted! Once approved by the administrator, GHC ${depAmount} will reflect in your balance.` });
+            res.json({ success: true, message: `Deposit request submitted! Once approved by the administrator, $${depAmount} will reflect in your balance.` });
         }
     );
 });
@@ -491,15 +526,57 @@ app.post('/api/admin/deposits/approve/:id', isAdmin, (req, res) => {
             return res.status(400).json({ error: 'Deposit has already been processed.' });
         }
         
-        db.serialize(() => {
-            // Update deposit status to completed
-            db.run(`UPDATE deposits SET status = 'completed' WHERE id = ?`, [depositId]);
-            // Credit user balance
-            db.run(`UPDATE users SET balance = balance + ? WHERE id = ?`, [deposit.amount, deposit.user_id], function(err) {
-                if (err) {
-                    return res.status(500).json({ error: 'Failed to credit user balance.' });
-                }
-                res.json({ success: true, message: `Deposit approved! GHC ${deposit.amount} has been credited to the user.` });
+        // Check if user has any completed deposits
+        db.get(`SELECT COUNT(*) as count FROM deposits WHERE user_id = ? AND status = 'completed'`, [deposit.user_id], (err, countRow) => {
+            const isFirstDeposit = (!err && countRow && countRow.count === 0);
+            
+            db.serialize(() => {
+                // Update deposit status to completed
+                db.run(`UPDATE deposits SET status = 'completed' WHERE id = ?`, [depositId]);
+                // Credit user balance
+                db.run(`UPDATE users SET balance = balance + ? WHERE id = ?`, [deposit.amount, deposit.user_id], function(err) {
+                    if (err) {
+                        return res.status(500).json({ error: 'Failed to credit user balance.' });
+                    }
+
+                    createNotification(
+                        deposit.user_id,
+                        'deposit_approved',
+                        'Deposit approved',
+                        `$${deposit.amount.toFixed(2)} has been added to your account balance.`,
+                        (notificationErr) => {
+                            if (notificationErr) {
+                                return res.status(500).json({ error: 'Failed to create deposit notification.' });
+                            }
+                    
+                            // If it is their first deposit, process referral
+                            if (isFirstDeposit) {
+                                db.get(`SELECT referrer_id FROM users WHERE id = ?`, [deposit.user_id], (err, userRow) => {
+                                    if (!err && userRow && userRow.referrer_id) {
+                                        const referrerId = userRow.referrer_id;
+                                        db.run(`UPDATE users SET invites_count = invites_count + 1 WHERE id = ?`, [referrerId], function(err) {
+                                            if (!err) {
+                                                db.get(`SELECT invites_count FROM users WHERE id = ?`, [referrerId], (err, row) => {
+                                                    if (!err && row) {
+                                                        const newCount = row.invites_count;
+                                                        let newTier = 'Level 1';
+                                                        if (newCount >= 12) newTier = 'Level 5';
+                                                        else if (newCount >= 8) newTier = 'Level 4';
+                                                        else if (newCount >= 4) newTier = 'Level 3';
+                                                        else if (newCount >= 1) newTier = 'Level 2';
+                                                        db.run(`UPDATE users SET tier_level = ? WHERE id = ?`, [newTier, referrerId]);
+                                                    }
+                                                });
+                                            }
+                                        });
+                                    }
+                                });
+                            }
+                    
+                            res.json({ success: true, message: `Deposit approved! $${deposit.amount} has been credited to the user.` });
+                        }
+                    );
+                });
             });
         });
     });
@@ -508,6 +585,11 @@ app.post('/api/admin/deposits/approve/:id', isAdmin, (req, res) => {
 // Reject a deposit
 app.post('/api/admin/deposits/reject/:id', isAdmin, (req, res) => {
     const depositId = req.params.id;
+    const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+    if (!reason) {
+        return res.status(400).json({ error: 'A rejection reason is required.' });
+    }
+
     db.get(`SELECT * FROM deposits WHERE id = ?`, [depositId], (err, deposit) => {
         if (err || !deposit) {
             return res.status(404).json({ error: 'Deposit record not found.' });
@@ -516,11 +598,22 @@ app.post('/api/admin/deposits/reject/:id', isAdmin, (req, res) => {
             return res.status(400).json({ error: 'Deposit has already been processed.' });
         }
         
-        db.run(`UPDATE deposits SET status = 'rejected' WHERE id = ?`, [depositId], function(err) {
+        db.run(`UPDATE deposits SET status = 'rejected', rejection_reason = ? WHERE id = ?`, [reason, depositId], function(err) {
             if (err) {
                 return res.status(500).json({ error: 'Failed to reject deposit.' });
             }
-            res.json({ success: true, message: 'Deposit confirmation rejected successfully.' });
+            createNotification(
+                deposit.user_id,
+                'deposit_rejected',
+                'Deposit rejected',
+                `Your $${deposit.amount.toFixed(2)} deposit was rejected. Reason: ${reason}`,
+                (notificationErr) => {
+                    if (notificationErr) {
+                        return res.status(500).json({ error: 'Failed to create deposit notification.' });
+                    }
+                    res.json({ success: true, message: 'Deposit confirmation rejected successfully.' });
+                }
+            );
         });
     });
 });

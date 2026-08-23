@@ -100,6 +100,52 @@
         });
     }
 
+    function inputDialog(message, title = 'Enter a value', placeholder = ''){
+        return new Promise(resolve => {
+            const container = createContainer();
+            const inputId = 'ui-dialog-input-' + Date.now();
+            const okId = 'ui-dialog-ok-' + Date.now();
+            const cancelId = 'ui-dialog-cancel-' + Date.now();
+            const options = `
+                <button id="${cancelId}" class="btn btn-light" style="min-width:100px;">Cancel</button>
+                <button id="${okId}" class="btn btn-primary" style="min-width:100px;">Continue</button>
+            `;
+            const wrapper = document.createElement('div');
+            wrapper.innerHTML = buildDialogHtml(title, `${message}
+                <input id="${inputId}" class="form-control mt-3" type="text" placeholder="${placeholder}" maxlength="500" autocomplete="off">`, options);
+            container.appendChild(wrapper);
+
+            const input = wrapper.querySelector('#' + inputId);
+            const okBtn = wrapper.querySelector('#' + okId);
+            const cancelBtn = wrapper.querySelector('#' + cancelId);
+            const overlay = wrapper.querySelector('.ui-dialog-overlay');
+            let settled = false;
+
+            function cleanUp(value){
+                if (settled) return;
+                settled = true;
+                wrapper.remove();
+                document.removeEventListener('keydown', keyHandler);
+                resolve(value);
+            }
+
+            function submit(){ cleanUp(input.value.trim()); }
+            function keyHandler(ev){
+                if (ev.key === 'Escape') cleanUp(null);
+                if (ev.key === 'Enter') submit();
+            }
+
+            okBtn.addEventListener('click', submit);
+            cancelBtn.addEventListener('click', () => cleanUp(null));
+            overlay.addEventListener('click', ev => {
+                if (ev.target === overlay) cleanUp(null);
+            });
+            document.addEventListener('keydown', keyHandler);
+            input.focus();
+        });
+    }
+
     window.confirmDialog = confirmDialog;
     window.alertDialog = alertDialog;
+    window.inputDialog = inputDialog;
 })();

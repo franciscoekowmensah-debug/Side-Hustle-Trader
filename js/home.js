@@ -68,6 +68,62 @@ document.addEventListener('DOMContentLoaded', () => {
             .catch(err => console.error(err));
         });
     }
+
+    // Copy wallet button
+    const copyWalletBtn = document.getElementById('copy-wallet-btn');
+    if (copyWalletBtn) {
+        copyWalletBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            const walletAddr = document.getElementById('company-wallet-addr');
+            walletAddr.select();
+            walletAddr.setSelectionRange(0, 99999);
+            navigator.clipboard.writeText(walletAddr.value);
+            showToast('Wallet address copied to clipboard!', 'success');
+        });
+    }
+
+    // Confirm deposit button
+    const confirmDepositBtn = document.getElementById('confirm-deposit-btn');
+    if (confirmDepositBtn) {
+        confirmDepositBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            const amount = parseFloat(document.getElementById('deposit-amount').value);
+            const wallet = document.getElementById('company-wallet-addr').value;
+
+            if (isNaN(amount) || amount <= 0) {
+                showToast('Please enter a valid deposit amount.', 'warning');
+                return;
+            }
+
+            fetch('/api/deposit/crypto', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ amount, wallet_address: wallet })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    document.getElementById('deposit-amount').value = '';
+                    
+                    // Close modal
+                    const modalEl = document.getElementById('depositModal');
+                    const modalInstance = bootstrap.Modal.getInstance(modalEl);
+                    if (modalInstance) {
+                        modalInstance.hide();
+                    }
+                    
+                    loadDashboardDetails();
+                } else {
+                    showToast(data.error || 'Failed to submit deposit confirmation.', 'error');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                showToast('Failed to process deposit.', 'error');
+            });
+        });
+    }
 });
 
 function loadDashboardDetails() {
@@ -88,6 +144,9 @@ function loadDashboardDetails() {
 
                 // Populate withdrawal payment methods selection
                 populateWithdrawalMethods(user.payment_methods);
+
+                // Populate active investments list
+                renderInvestments(user.investments);
             }
         })
         .catch(err => console.error('Dashboard load failed:', err));
@@ -115,4 +174,30 @@ function populateWithdrawalMethods(methods) {
         // Restore selection if still valid
         selectEl.value = currentVal;
     }
+}
+
+function renderInvestments(investments) {
+    const listDiv = document.getElementById('investments-list');
+    if (!listDiv) return;
+
+    if (!investments || investments.length === 0) {
+        listDiv.innerHTML = '<p class="text-muted">No active investments yet. Go to the Invest page to begin.</p>';
+        return;
+    }
+
+    let html = '<ul class="list-group">';
+    investments.forEach(inv => {
+        const dateStr = new Date(inv.date_created).toLocaleDateString();
+        html += `
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+                <div>
+                    <strong>${inv.plan_name} Plan</strong><br>
+                    <span class="text-muted">Invested: $${inv.amount} | Yield Return: $${inv.daily_return}/daily</span>
+                </div>
+                <span class="badge bg-success rounded-pill">Active (${dateStr})</span>
+            </li>
+        `;
+    });
+    html += '</ul>';
+    listDiv.innerHTML = html;
 }

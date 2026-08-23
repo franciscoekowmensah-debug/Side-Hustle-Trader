@@ -28,25 +28,18 @@ document.addEventListener('DOMContentLoaded', () => {
             const lastName = document.getElementById('last-name').value;
             const phone = document.getElementById('phone').value;
             const dob = document.getElementById('DoB').value;
-            const country = document.querySelector('select[name="country"]').value;
+            const countrySelect = document.querySelector('select[name="country"]');
+            const country = countrySelect ? countrySelect.value : '';
+            const nickname = document.getElementById('nick-name').value;
 
             updateProfile({
                 first_name: firstName,
                 last_name: lastName,
                 phone: phone,
                 dob: dob,
-                country: country
+                country: country,
+                nickname: nickname
             });
-        });
-    }
-
-    // Social Info Save Button
-    const saveSocialBtn = document.getElementById('save-social-btn');
-    if (saveSocialBtn) {
-        saveSocialBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            const nickname = document.getElementById('nick-name').value;
-            updateProfile({ nickname });
         });
     }
 
@@ -316,7 +309,7 @@ function renderInvestments(investments) {
             <li class="list-group-item d-flex justify-content-between align-items-center">
                 <div>
                     <strong>${inv.plan_name} Plan</strong><br>
-                    <span class="text-muted">Invested: GHC ${inv.amount} | Yield Return: GHC ${inv.daily_return}/daily</span>
+                    <span class="text-muted">Invested: $${inv.amount} | Yield Return: $${inv.daily_return}/daily</span>
                 </div>
                 <span class="badge bg-success rounded-pill">Active (${dateStr})</span>
             </li>
@@ -341,7 +334,7 @@ function renderWithdrawals(withdrawals) {
         html += `
             <li class="list-group-item d-flex justify-content-between align-items-center">
                 <div>
-                    <strong>Withdrew GHC ${w.amount}</strong><br>
+                    <strong>Withdrew $${w.amount}</strong><br>
                     <span class="text-muted">Requested on ${dateStr}</span>
                 </div>
                 <span class="badge bg-info rounded-pill">${w.status.toUpperCase()}</span>

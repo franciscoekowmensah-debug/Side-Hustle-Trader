@@ -27,10 +27,11 @@ function createTables() {
             avatar TEXT,
             nickname TEXT,
             tier_level TEXT DEFAULT 'Level 1',
-            balance REAL DEFAULT 200.0,
+            balance REAL DEFAULT 5.0,
             earnings REAL DEFAULT 0.0,
             invites_count INTEGER DEFAULT 0,
-            is_admin INTEGER DEFAULT 0
+            is_admin INTEGER DEFAULT 0,
+            referrer_id INTEGER
         )`);
 
         // Payment Methods Table
@@ -74,11 +75,34 @@ function createTables() {
             amount REAL NOT NULL,
             wallet_address TEXT NOT NULL,
             status TEXT DEFAULT 'pending',
+            rejection_reason TEXT,
+            date_created DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+        )`);
+
+        // Notifications Table
+        db.run(`CREATE TABLE IF NOT EXISTS notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            type TEXT NOT NULL,
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            is_read INTEGER DEFAULT 0,
             date_created DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
         )`);
         
         console.log('Database tables verified/created successfully.');
+
+        db.all("PRAGMA table_info(deposits)", (err, info) => {
+            if (!err && info && !info.some(col => col.name === 'rejection_reason')) {
+                db.run(`ALTER TABLE deposits ADD COLUMN rejection_reason TEXT`, (alterErr) => {
+                    if (alterErr) {
+                        console.error('Error adding deposit rejection reason:', alterErr.message);
+                    }
+                });
+            }
+        });
 
         // Migration and seeding check
         db.all("PRAGMA table_info(users)", (err, info) => {

@@ -2,15 +2,15 @@ document.addEventListener('DOMContentLoaded', () => {
     loadUserBalance();
 
     const planPrices = {
-        'Regular': 150,
-        'Silver': 200,
-        'Bronze': 270,
-        'Gold': 360,
-        'Diamond': 500
+        'Regular': 15,
+        'Silver': 20,
+        'Bronze': 35,
+        'Gold': 40,
+        'Diamond': 55
     };
 
     // Find all investment plan buttons
-    const planButtons = document.querySelectorAll('.blog-item a.btn-primary');
+    const planButtons = document.querySelectorAll('.blog-item > a.btn-primary');
     planButtons.forEach(btn => {
         // Change href to # to prevent page reload
         btn.setAttribute('href', '#');
@@ -25,7 +25,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            confirmDialog(`Are you sure you want to invest GHC ${amount} in the ${planName} plan?`).then(confirmed => {
+            confirmDialog(`Are you sure you want to invest $${amount} in the ${planName} plan?`).then(confirmed => {
                 if (!confirmed) return;
 
                 fetch('/api/invest', {
