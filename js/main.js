@@ -136,6 +136,10 @@
         return false;
     });
 
+    // Give unfinished template links a clear not-found destination.
+    $('a[href="#"], a[href=""]').not('[data-bs-toggle], .back-to-top, [data-lightbox], .blog-item > a.btn-primary')
+        .attr('href', '404.html');
+
 
 })(jQuery);
 

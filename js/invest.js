@@ -2,11 +2,13 @@ document.addEventListener('DOMContentLoaded', () => {
     loadUserBalance();
 
     const planPrices = {
-        'Regular': 15,
-        'Silver': 20,
-        'Bronze': 35,
-        'Gold': 40,
-        'Diamond': 55
+        'Regular': 20,
+        'Silver': 35,
+        'Bronze': 50,
+        'Gold': 80,
+        'Diamond': 100,
+        'VIP': 180,
+        'VVIP': 250
     };
 
     // Find all investment plan buttons

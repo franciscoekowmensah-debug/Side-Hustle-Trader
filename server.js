@@ -260,11 +260,13 @@ app.post('/api/payment/delete/:id', (req, res) => {
 
 // Make an Investment
 const investmentPlanPrices = {
-    Regular: 15,
-    Silver: 20,
-    Bronze: 35,
-    Gold: 40,
-    Diamond: 55
+    Regular: 20,
+    Silver: 35,
+    Bronze: 50,
+    Gold: 80,
+    Diamond: 100,
+    VIP: 180,
+    VVIP: 250
 };
 
 app.post('/api/invest', (req, res) => {
@@ -290,7 +292,7 @@ app.post('/api/invest', (req, res) => {
             return res.status(400).json({ error: 'Insufficient balance to invest in this plan.' });
         }
         
-        // Calculate dynamic daily yield returns (e.g. 5% daily return)
+        // Each investment earns 5% daily for a maximum of 20 days.
         const dailyReturn = parseFloat((planAmount * 0.05).toFixed(2));
         
         db.serialize(() => {
@@ -298,7 +300,7 @@ app.post('/api/invest', (req, res) => {
             db.run(`UPDATE users SET balance = balance - ? WHERE id = ?`, [planAmount, req.session.userId]);
             
             // Insert investment
-            db.run(`INSERT INTO investments (user_id, plan_name, amount, daily_return) VALUES (?, ?, ?, ?)`, 
+            db.run(`INSERT INTO investments (user_id, plan_name, amount, daily_return, accrued_yield, yield_days) VALUES (?, ?, ?, ?, 0, 0)`, 
                 [req.session.userId, plan_name, planAmount, dailyReturn]);
                 
             res.json({ success: true, message: `Successfully invested $${planAmount} in ${plan_name} plan!` });
@@ -341,30 +343,50 @@ app.post('/api/withdraw', (req, res) => {
     });
 });
 
-// Daily yield simulation trigger (increments balance and earnings based on active investments)
+// Daily yield simulation trigger (one credit per investment per day, capped at 20 days)
 app.post('/api/earnings/tick', (req, res) => {
     if (!req.session.userId) {
         return res.status(401).json({ error: 'Unauthorized.' });
     }
     
-    // Find active investments for this user
-    db.all(`SELECT SUM(daily_return) as total_return FROM investments WHERE user_id = ?`, [req.session.userId], (err, row) => {
+    const today = new Date().toISOString().slice(0, 10);
+    db.all(`SELECT id, amount, daily_return, accrued_yield, yield_days, last_yield_date
+            FROM investments WHERE user_id = ? ORDER BY id`, [req.session.userId], (err, investments) => {
         if (err) {
             return res.status(500).json({ error: 'Simulation failed.' });
         }
-        
-        const totalReturn = row[0]?.total_return || 0;
-        if (totalReturn > 0) {
-            db.run(`UPDATE users SET balance = balance + ?, earnings = earnings + ? WHERE id = ?`, 
-                [totalReturn, totalReturn, req.session.userId], function(err) {
-                    if (err) {
-                        return res.status(500).json({ error: 'Simulation update failed.' });
-                    }
-                    res.json({ success: true, added: totalReturn, message: `Simulated daily returns added: $${totalReturn}` });
-                });
-        } else {
-            res.json({ success: true, added: 0, message: 'No active investments to generate yields. Please invest first!' });
-        }
+
+        let totalReturn = 0;
+        let index = 0;
+        const creditNext = () => {
+            if (index >= investments.length) {
+                const message = totalReturn > 0
+                    ? `Daily returns added: $${totalReturn.toFixed(2)}`
+                    : 'No new daily returns are available today.';
+                return res.json({ success: true, added: totalReturn, message });
+            }
+
+            const investment = investments[index++];
+            const accruedYield = Number(investment.accrued_yield) || 0;
+            const yieldDays = Number(investment.yield_days) || 0;
+            const canCredit = investment.last_yield_date !== today && yieldDays < 20 && accruedYield < investment.amount;
+            if (!canCredit) return creditNext();
+
+            const credit = Math.min(Number(investment.daily_return), Number(investment.amount) - accruedYield);
+            db.run(`UPDATE investments
+                    SET accrued_yield = accrued_yield + ?, yield_days = yield_days + 1, last_yield_date = ?
+                    WHERE id = ?`, [credit, today, investment.id], (updateErr) => {
+                if (updateErr) return res.status(500).json({ error: 'Simulation update failed.' });
+                db.run(`UPDATE users SET balance = balance + ?, earnings = earnings + ? WHERE id = ?`,
+                    [credit, credit, req.session.userId], (balanceErr) => {
+                        if (balanceErr) return res.status(500).json({ error: 'Simulation update failed.' });
+                        totalReturn += credit;
+                        creditNext();
+                    });
+            });
+        };
+
+        creditNext();
     });
 });
 
@@ -549,13 +571,16 @@ app.post('/api/admin/deposits/approve/:id', isAdmin, (req, res) => {
                                 return res.status(500).json({ error: 'Failed to create deposit notification.' });
                             }
                     
-                            // If it is their first deposit, process referral
+                            // If it is their first deposit, process the one-time referral reward.
                             if (isFirstDeposit) {
-                                db.get(`SELECT referrer_id FROM users WHERE id = ?`, [deposit.user_id], (err, userRow) => {
-                                    if (!err && userRow && userRow.referrer_id) {
+                                db.get(`SELECT referrer_id, referral_bonus_awarded FROM users WHERE id = ?`, [deposit.user_id], (err, userRow) => {
+                                    if (!err && userRow && userRow.referrer_id && !userRow.referral_bonus_awarded && Number(userRow.referrer_id) !== Number(deposit.user_id)) {
                                         const referrerId = userRow.referrer_id;
-                                        db.run(`UPDATE users SET invites_count = invites_count + 1 WHERE id = ?`, [referrerId], function(err) {
-                                            if (!err) {
+                                        db.run(`UPDATE users SET balance = balance + 0.50, earnings = earnings + 0.50,
+                                                invites_count = invites_count + 1 WHERE id = ? AND id != ?`,
+                                            [referrerId, deposit.user_id], function(err) {
+                                            if (!err && this.changes === 1) {
+                                                db.run(`UPDATE users SET referral_bonus_awarded = 1 WHERE id = ?`, [deposit.user_id]);
                                                 db.get(`SELECT invites_count FROM users WHERE id = ?`, [referrerId], (err, row) => {
                                                     if (!err && row) {
                                                         const newCount = row.invites_count;
@@ -567,6 +592,8 @@ app.post('/api/admin/deposits/approve/:id', isAdmin, (req, res) => {
                                                         db.run(`UPDATE users SET tier_level = ? WHERE id = ?`, [newTier, referrerId]);
                                                     }
                                                 });
+                                                createNotification(referrerId, 'referral_bonus', 'Referral bonus credited',
+                                                    '$0.50 has been added for your confirmed referral.', () => {});
                                             }
                                         });
                                     }
@@ -616,6 +643,14 @@ app.post('/api/admin/deposits/reject/:id', isAdmin, (req, res) => {
             );
         });
     });
+});
+
+// Return the branded not-found page for unknown browser routes.
+app.use((req, res) => {
+    if (req.path.startsWith('/api/')) {
+        return res.status(404).json({ error: 'API route not found.' });
+    }
+    res.status(404).sendFile(path.join(__dirname, '404.html'));
 });
 
 // Start Server

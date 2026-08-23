@@ -6,6 +6,21 @@ let switchBtn = document.querySelectorAll(".switch-btn");
 let aContainer = document.querySelector("#a-container");
 let bContainer = document.querySelector("#b-container");
 
+// Start on sign-in while retaining the template's existing switch animation.
+switchCtn.classList.add("is-txr");
+switchCircle.forEach(circle => circle.classList.add("is-txr"));
+switchC1.classList.add("is-hidden");
+switchC2.classList.remove("is-hidden");
+aContainer.classList.add("is-txl");
+bContainer.classList.add("is-txl", "is-z200");
+
+document.querySelectorAll('.form__icons').forEach(iconGroup => {
+    iconGroup.innerHTML = `
+        <a class="form__icon" href="https://www.facebook.com" aria-label="Facebook"><i class="fab fa-facebook-f"></i></a>
+        <a class="form__icon" href="https://www.linkedin.com" aria-label="LinkedIn"><i class="fab fa-linkedin-in"></i></a>
+        <a class="form__icon" href="https://twitter.com" aria-label="Twitter"><i class="fab fa-twitter"></i></a>`;
+});
+
 let changeForm = (e) => {
     switchCtn.classList.add("is-gx");
     setTimeout(function(){
@@ -42,7 +57,13 @@ let mainF = (e) => {
             const name = document.getElementById('signup-name').value;
             const email = document.getElementById('signup-email').value;
             const password = document.getElementById('signup-password').value;
+            const confirmPassword = document.getElementById('signup-confirm-password').value;
             const referrerId = sessionStorage.getItem('referrerId');
+
+            if (password !== confirmPassword) {
+                showToast('Passwords do not match.', 'error');
+                return;
+            }
 
             fetch('/api/auth/register', {
                 method: 'POST',

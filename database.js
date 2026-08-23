@@ -31,7 +31,8 @@ function createTables() {
             earnings REAL DEFAULT 0.0,
             invites_count INTEGER DEFAULT 0,
             is_admin INTEGER DEFAULT 0,
-            referrer_id INTEGER
+            referrer_id INTEGER,
+            referral_bonus_awarded INTEGER DEFAULT 0
         )`);
 
         // Payment Methods Table
@@ -54,6 +55,9 @@ function createTables() {
             plan_name TEXT NOT NULL,
             amount REAL NOT NULL,
             daily_return REAL NOT NULL,
+            accrued_yield REAL DEFAULT 0,
+            yield_days INTEGER DEFAULT 0,
+            last_yield_date TEXT,
             date_created DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
         )`);
@@ -101,6 +105,26 @@ function createTables() {
                         console.error('Error adding deposit rejection reason:', alterErr.message);
                     }
                 });
+            }
+        });
+
+        db.all("PRAGMA table_info(users)", (err, info) => {
+            if (!err && info && !info.some(col => col.name === 'referral_bonus_awarded')) {
+                db.run(`ALTER TABLE users ADD COLUMN referral_bonus_awarded INTEGER DEFAULT 0`);
+            }
+        });
+
+        db.all("PRAGMA table_info(investments)", (err, info) => {
+            if (!err && info) {
+                if (!info.some(col => col.name === 'accrued_yield')) {
+                    db.run(`ALTER TABLE investments ADD COLUMN accrued_yield REAL DEFAULT 0`);
+                }
+                if (!info.some(col => col.name === 'yield_days')) {
+                    db.run(`ALTER TABLE investments ADD COLUMN yield_days INTEGER DEFAULT 0`);
+                }
+                if (!info.some(col => col.name === 'last_yield_date')) {
+                    db.run(`ALTER TABLE investments ADD COLUMN last_yield_date TEXT`);
+                }
             }
         });
 

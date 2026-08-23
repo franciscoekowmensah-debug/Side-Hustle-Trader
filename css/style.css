@@ -239,6 +239,37 @@
 }
 /*** Navbar End ***/
 
+@media (max-width: 575.98px) {
+    .navbar {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+    }
+
+    .navbar-brand h1 {
+        font-size: 1.25rem;
+        line-height: 1.2;
+    }
+
+    .navbar-brand h1 i {
+        margin-right: .5rem !important;
+    }
+
+    .display-4 {
+        font-size: 2.15rem;
+        line-height: 1.15;
+    }
+
+    .container-fluid.blog,
+    .container-fluid.bg-breadcrumb {
+        padding-left: .75rem;
+        padding-right: .75rem;
+    }
+
+    .blog-item {
+        padding: 1.25rem !important;
+    }
+}
+
 /*** Carousel Header Start ***/
 .header-carousel .header-carousel-item {
     position: relative;
