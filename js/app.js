@@ -81,13 +81,13 @@ function addNotificationsButton(accountNav) {
 
     const item = document.createElement('div');
     item.id = 'notifications-nav-item';
-    item.className = 'dropdown ms-2';
+    item.className = 'dropdown ms-2 notifications-nav-item';
     item.innerHTML = `
         <button class="btn btn-primary btn-md-square position-relative" type="button" id="notifications-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
             <i class="fas fa-bell"></i>
             <span id="notifications-count" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none">0</span>
         </button>
-        <div id="notifications-menu" class="dropdown-menu dropdown-menu-end p-0" aria-labelledby="notifications-toggle" style="min-width: 320px; max-width: 90vw;">
+        <div id="notifications-menu" class="dropdown-menu dropdown-menu-end p-0" aria-labelledby="notifications-toggle">
             <div class="px-3 py-2 border-bottom fw-bold">Notifications</div>
             <div id="notifications-list" class="p-2"><span class="text-muted">Loading notifications...</span></div>
         </div>

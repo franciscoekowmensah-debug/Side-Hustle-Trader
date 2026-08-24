@@ -7,6 +7,16 @@ const db = require('./database');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
+const investmentPlans = {
+    Regular: { amount: 20, rate: 0.05 },
+    Silver: { amount: 35, rate: 0.05 },
+    Bronze: { amount: 50, rate: 0.05 },
+    Gold: { amount: 80, rate: 0.05 },
+    Diamond: { amount: 100, rate: 0.05 },
+    VIP: { amount: 180, rate: 0.05 },
+    VVIP: { amount: 250, rate: 0.05 }
+};
+
 // Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -61,9 +71,14 @@ app.post('/api/auth/register', (req, res) => {
             return res.status(500).json({ error: 'Encryption error.' });
         }
         
-        const { referrerId } = req.body;
-        const sql = `INSERT INTO users (name, email, password, referrer_id) VALUES (?, ?, ?, ?)`;
-        db.run(sql, [name, email, hashedPassword, referrerId || null], function(err) {
+        const rawReferrerId = req.body.referrerId;
+        const parsedReferrerId = typeof rawReferrerId === 'string' && /^\d+$/.test(rawReferrerId.trim())
+            ? Number(rawReferrerId.trim())
+            : Number(rawReferrerId);
+        const referrerId = Number.isSafeInteger(parsedReferrerId) && parsedReferrerId > 0 ? parsedReferrerId : null;
+        const registerUser = validReferrerId => {
+            const sql = `INSERT INTO users (name, email, password, referrer_id) VALUES (?, ?, ?, ?)`;
+            db.run(sql, [name, email, hashedPassword, validReferrerId], function(err) {
             if (err) {
                 if (err.message.includes('UNIQUE')) {
                     return res.status(400).json({ error: 'Email already exists.' });
@@ -75,11 +90,24 @@ app.post('/api/auth/register', (req, res) => {
             req.session.userId = this.lastID;
             
             // If they referred themselves, set referrer_id to null
-            if (referrerId && Number(referrerId) === this.lastID) {
+            if (validReferrerId && validReferrerId === this.lastID) {
                 db.run(`UPDATE users SET referrer_id = NULL WHERE id = ?`, [this.lastID]);
             }
             
             res.json({ success: true, message: 'Registration successful!' });
+            });
+        };
+
+        if (!referrerId) {
+            registerUser(null);
+            return;
+        }
+
+        db.get(`SELECT id FROM users WHERE id = ?`, [referrerId], (lookupErr, referrer) => {
+            if (lookupErr) {
+                return res.status(500).json({ error: 'Registration failed.' });
+            }
+            registerUser(referrer ? referrer.id : null);
         });
     });
 });
@@ -148,7 +176,10 @@ app.get('/api/auth/me', (req, res) => {
                 // Retrieve withdrawals
                 db.all(`SELECT * FROM withdrawals WHERE user_id = ? ORDER BY date_created DESC`, [user.id], (err, withdrawals) => {
                     user.withdrawals = withdrawals || [];
-                    res.json({ success: true, user });
+                    db.all(`SELECT * FROM deposits WHERE user_id = ? ORDER BY date_created DESC`, [user.id], (err, deposits) => {
+                        user.deposits = deposits || [];
+                        res.json({ success: true, user });
+                    });
                 });
             });
         });
@@ -229,6 +260,10 @@ app.post('/api/payment/save', (req, res) => {
     }
     
     const { method_type, provider, account_number, account_name, expiry_date, cvv } = req.body;
+
+    if (method_type !== 'crypto') {
+        return res.status(400).json({ error: 'Only cryptocurrency wallets are supported.' });
+    }
     
     if (!method_type || !provider || !account_number || !account_name) {
         return res.status(400).json({ error: 'All primary payment method fields are required.' });
@@ -259,23 +294,14 @@ app.post('/api/payment/delete/:id', (req, res) => {
 });
 
 // Make an Investment
-const investmentPlanPrices = {
-    Regular: 20,
-    Silver: 35,
-    Bronze: 50,
-    Gold: 80,
-    Diamond: 100,
-    VIP: 180,
-    VVIP: 250
-};
-
 app.post('/api/invest', (req, res) => {
     if (!req.session.userId) {
         return res.status(401).json({ error: 'Unauthorized.' });
     }
     
     const { plan_name, amount } = req.body;
-    const planAmount = investmentPlanPrices[plan_name];
+    const plan = investmentPlans[plan_name];
+    const planAmount = plan && plan.amount;
     const requestedAmount = amount === undefined ? planAmount : parseFloat(amount);
     
     if (!planAmount || requestedAmount !== planAmount) {
@@ -292,8 +318,8 @@ app.post('/api/invest', (req, res) => {
             return res.status(400).json({ error: 'Insufficient balance to invest in this plan.' });
         }
         
-        // Each investment earns 5% daily for a maximum of 20 days.
-        const dailyReturn = parseFloat((planAmount * 0.05).toFixed(2));
+        // Each investment earns 5% daily indefinitely.
+        const dailyReturn = parseFloat((planAmount * plan.rate).toFixed(2));
         
         db.serialize(() => {
             // Deduct balance
@@ -308,17 +334,18 @@ app.post('/api/invest', (req, res) => {
     });
 });
 
-// Request a Withdrawal
+// Request a crypto withdrawal for administrator approval.
 app.post('/api/withdraw', (req, res) => {
     if (!req.session.userId) {
         return res.status(401).json({ error: 'Unauthorized.' });
     }
     
-    const { amount } = req.body;
+    const { amount, wallet_address } = req.body;
     const withdrawAmount = parseFloat(amount);
+    const walletAddress = typeof wallet_address === 'string' ? wallet_address.trim() : '';
     
-    if (isNaN(withdrawAmount) || withdrawAmount <= 0) {
-        return res.status(400).json({ error: 'Invalid withdrawal amount.' });
+    if (isNaN(withdrawAmount) || withdrawAmount <= 0 || walletAddress.length < 20) {
+        return res.status(400).json({ error: 'Enter a valid amount and crypto wallet address.' });
     }
     
     db.get(`SELECT balance FROM users WHERE id = ?`, [req.session.userId], (err, user) => {
@@ -326,24 +353,18 @@ app.post('/api/withdraw', (req, res) => {
             return res.status(500).json({ error: 'Failed to retrieve user.' });
         }
         
-        if (user.balance < withdrawAmount) {
-            return res.status(400).json({ error: 'Insufficient balance for this withdrawal.' });
-        }
-        
-        db.serialize(() => {
-            // Deduct balance
-            db.run(`UPDATE users SET balance = balance - ? WHERE id = ?`, [withdrawAmount, req.session.userId]);
-            
-            // Create withdrawal transaction
-            db.run(`INSERT INTO withdrawals (user_id, amount, status) VALUES (?, ?, 'completed')`, 
-                [req.session.userId, withdrawAmount]);
+        db.run(`INSERT INTO withdrawals (user_id, amount, wallet_address, status) VALUES (?, ?, ?, 'pending')`,
+            [req.session.userId, withdrawAmount, walletAddress], function(insertErr) {
+                if (insertErr) {
+                    return res.status(500).json({ error: 'Failed to create withdrawal request.' });
+                }
                 
-            res.json({ success: true, message: `Successfully withdrew $${withdrawAmount}!` });
+                res.json({ success: true, message: `Withdrawal request submitted for $${withdrawAmount}. It is awaiting administrator approval.` });
         });
     });
 });
 
-// Daily yield simulation trigger (one credit per investment per day, capped at 20 days)
+// Daily yield simulation trigger (one 5% credit per investment per calendar day, indefinitely)
 app.post('/api/earnings/tick', (req, res) => {
     if (!req.session.userId) {
         return res.status(401).json({ error: 'Unauthorized.' });
@@ -369,10 +390,10 @@ app.post('/api/earnings/tick', (req, res) => {
             const investment = investments[index++];
             const accruedYield = Number(investment.accrued_yield) || 0;
             const yieldDays = Number(investment.yield_days) || 0;
-            const canCredit = investment.last_yield_date !== today && yieldDays < 20 && accruedYield < investment.amount;
+            const canCredit = investment.last_yield_date !== today;
             if (!canCredit) return creditNext();
 
-            const credit = Math.min(Number(investment.daily_return), Number(investment.amount) - accruedYield);
+            const credit = Number(investment.daily_return);
             db.run(`UPDATE investments
                     SET accrued_yield = accrued_yield + ?, yield_days = yield_days + 1, last_yield_date = ?
                     WHERE id = ?`, [credit, today, investment.id], (updateErr) => {
@@ -447,6 +468,27 @@ app.post('/api/profile/change-password', (req, res) => {
                     res.json({ success: true, message: 'Password updated successfully!' });
                 });
             });
+        });
+    });
+});
+
+// Delete the currently signed-in user's account.
+app.delete('/api/profile/account', (req, res) => {
+    if (!req.session.userId) {
+        return res.status(401).json({ error: 'Unauthorized.' });
+    }
+
+    const userId = req.session.userId;
+    db.run(`DELETE FROM users WHERE id = ?`, [userId], function(err) {
+        if (err) {
+            return res.status(500).json({ error: 'Failed to delete account.' });
+        }
+        req.session.destroy(sessionErr => {
+            if (sessionErr) {
+                return res.status(500).json({ error: 'Account deleted, but logout failed.' });
+            }
+            res.clearCookie('connect.sid');
+            res.json({ success: true, message: 'Your account has been deleted.' });
         });
     });
 });
@@ -641,6 +683,87 @@ app.post('/api/admin/deposits/reject/:id', isAdmin, (req, res) => {
                     res.json({ success: true, message: 'Deposit confirmation rejected successfully.' });
                 }
             );
+        });
+    });
+});
+
+// Get all withdrawal requests
+app.get('/api/admin/withdrawals', isAdmin, (req, res) => {
+    const sql = `
+        SELECT withdrawals.*, users.name as user_name, users.email as user_email
+        FROM withdrawals
+        JOIN users ON withdrawals.user_id = users.id
+        ORDER BY withdrawals.date_created DESC
+    `;
+    db.all(sql, (err, withdrawals) => {
+        if (err) {
+            return res.status(500).json({ error: 'Failed to retrieve withdrawals.' });
+        }
+        res.json({ success: true, withdrawals });
+    });
+});
+
+// Approve a withdrawal that has already reserved the user's balance.
+app.post('/api/admin/withdrawals/approve/:id', isAdmin, (req, res) => {
+    db.get(`SELECT * FROM withdrawals WHERE id = ?`, [req.params.id], (err, withdrawal) => {
+        if (err || !withdrawal) {
+            return res.status(404).json({ error: 'Withdrawal request not found.' });
+        }
+        if (withdrawal.status !== 'pending') {
+            return res.status(400).json({ error: 'Withdrawal has already been processed.' });
+        }
+
+        db.serialize(() => {
+            db.run('BEGIN TRANSACTION');
+            db.run(`UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?`,
+                [withdrawal.amount, withdrawal.user_id, withdrawal.amount], function(balanceErr) {
+                    if (balanceErr || this.changes !== 1) {
+                        return db.run('ROLLBACK', () => res.status(400).json({ error: 'User has insufficient balance for this withdrawal.' }));
+                    }
+                    db.run(`UPDATE withdrawals SET status = 'completed' WHERE id = ? AND status = 'pending'`, [req.params.id], function(updateErr) {
+                        if (updateErr || this.changes !== 1) {
+                            return db.run('ROLLBACK', () => res.status(400).json({ error: 'Withdrawal has already been processed.' }));
+                        }
+                        db.run('COMMIT', commitErr => {
+                            if (commitErr) return res.status(500).json({ error: 'Failed to approve withdrawal.' });
+                            createNotification(withdrawal.user_id, 'withdrawal_approved', 'Withdrawal approved',
+                                `$${withdrawal.amount.toFixed(2)} will be sent to your crypto wallet.`, notificationErr => {
+                                    if (notificationErr) return res.status(500).json({ error: 'Withdrawal approved but notification failed.' });
+                                    res.json({ success: true, message: 'Withdrawal approved successfully.' });
+                                });
+                        });
+                    });
+                });
+        });
+    });
+});
+
+// Reject a withdrawal and return its reserved balance.
+app.post('/api/admin/withdrawals/reject/:id', isAdmin, (req, res) => {
+    const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+    if (!reason) {
+        return res.status(400).json({ error: 'A rejection reason is required.' });
+    }
+
+    db.get(`SELECT * FROM withdrawals WHERE id = ?`, [req.params.id], (err, withdrawal) => {
+        if (err || !withdrawal) {
+            return res.status(404).json({ error: 'Withdrawal request not found.' });
+        }
+        if (withdrawal.status !== 'pending') {
+            return res.status(400).json({ error: 'Withdrawal has already been processed.' });
+        }
+
+        db.serialize(() => {
+            db.run(`UPDATE withdrawals SET status = 'rejected', rejection_reason = ? WHERE id = ? AND status = 'pending'`, [reason, req.params.id], function(updateErr) {
+                if (updateErr || this.changes !== 1) {
+                    return res.status(500).json({ error: 'Failed to reject withdrawal.' });
+                }
+                createNotification(withdrawal.user_id, 'withdrawal_rejected', 'Withdrawal rejected',
+                    `Your $${withdrawal.amount.toFixed(2)} withdrawal was rejected. Reason: ${reason}`, notificationErr => {
+                        if (notificationErr) return res.status(500).json({ error: 'Withdrawal rejected but notification failed.' });
+                        res.json({ success: true, message: 'Withdrawal rejected. Your balance was not changed.' });
+                    });
+            });
         });
     });
 });

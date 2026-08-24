@@ -133,6 +133,32 @@
                         </div>
                     </div>
                 </div>
+                <div class="col-md-4">
+                    <div class="bg-light rounded p-4 stat-card border-start border-info border-5 shadow-sm">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div>
+                                <h6 class="text-muted text-uppercase mb-2">Pending Withdrawals</h6>
+                                <h2 class="display-6 mb-0 fw-bold" id="stat-pending-withdrawals">0</h2>
+                            </div>
+                            <div class="bg-info text-white rounded p-3">
+                                <i class="fa fa-hourglass-half fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="bg-light rounded p-4 stat-card border-start border-primary border-5 shadow-sm">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div>
+                                <h6 class="text-muted text-uppercase mb-2">Completed Withdrawals</h6>
+                                <h2 class="display-6 mb-0 fw-bold" id="stat-completed-withdrawals">0</h2>
+                            </div>
+                            <div class="bg-primary text-white rounded p-3">
+                                <i class="fa fa-check-circle fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Tabs Navigation -->
@@ -142,6 +168,9 @@
                 </li>
                 <li class="nav-item" role="presentation">
                     <button class="nav-link px-4 py-2 me-2" id="deposits-tab" data-bs-toggle="tab" data-bs-target="#deposits-pane" type="button" role="tab" aria-controls="deposits-pane" aria-selected="false"><i class="fa fa-wallet me-2"></i>Deposit Approvals</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link px-4 py-2 me-2" id="withdrawals-tab" data-bs-toggle="tab" data-bs-target="#withdrawals-pane" type="button" role="tab" aria-controls="withdrawals-pane" aria-selected="false"><i class="fa fa-money-bill-wave me-2"></i>Withdrawal Approvals</button>
                 </li>
                 <li class="nav-item" role="presentation">
                     <button class="nav-link px-4 py-2" id="security-tab" data-bs-toggle="tab" data-bs-target="#security-pane" type="button" role="tab" aria-controls="security-pane" aria-selected="false"><i class="fa fa-shield-alt me-2"></i>Security</button>
@@ -209,6 +238,32 @@
                                             <td colspan="8" class="text-center py-4">Loading deposit records...</td>
                                         </tr>
                                     </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tab-pane fade" id="withdrawals-pane" role="tabpanel" aria-labelledby="withdrawals-tab" tabindex="0">
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-header bg-info text-white py-3">
+                            <h5 class="mb-0"><i class="fa fa-money-bill-wave me-2"></i>Withdrawal Approvals</h5>
+                        </div>
+                        <div class="card-body">
+                            <h6 class="text-warning mb-3">Pending Approval</h6>
+                            <div class="table-responsive">
+                                <table class="table table-hover table-striped mb-0 align-middle">
+                                    <thead class="table-dark">
+                                        <tr><th>ID</th><th>User</th><th>Email</th><th>Amount</th><th>Wallet Address</th><th>Date</th><th>Status</th><th class="text-end">Actions</th></tr>
+                                    </thead>
+                                    <tbody id="pending-withdrawals-table-body"><tr><td colspan="8" class="text-center py-4">Loading pending withdrawals...</td></tr></tbody>
+                                </table>
+                            </div>
+                            <h6 class="text-success mt-5 mb-3">Completed Withdrawals</h6>
+                            <div class="table-responsive">
+                                <table class="table table-hover table-striped align-middle">
+                                    <thead class="table-dark"><tr><th>ID</th><th>User</th><th>Email</th><th>Amount</th><th>Wallet Address</th><th>Date</th><th>Status</th></tr></thead>
+                                    <tbody id="completed-withdrawals-table-body"><tr><td colspan="7" class="text-center py-4">Loading completed withdrawals...</td></tr></tbody>
                                 </table>
                             </div>
                         </div>

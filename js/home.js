@@ -29,22 +29,24 @@ document.addEventListener('DOMContentLoaded', () => {
         confirmWithdrawBtn.addEventListener('click', (e) => {
             e.preventDefault();
             const amount = parseFloat(document.getElementById('withdraw-amount').value);
-            const paymentMethodId = document.getElementById('withdraw-payment-method').value;
+            const walletInput = document.getElementById('withdraw-wallet');
+            const savedWallet = document.getElementById('withdraw-saved-wallet').value;
+            const walletAddress = (walletInput.value.trim() || savedWallet).trim();
 
             if (isNaN(amount) || amount <= 0) {
                 showToast('Please enter a valid withdrawal amount.', 'warning');
                 return;
             }
 
-            if (!paymentMethodId) {
-                showToast('Please select a payment method. If you do not have one, configure it in your profile.', 'warning');
+            if (walletAddress.length < 20) {
+                showToast('Please enter or select a valid crypto wallet address.', 'warning');
                 return;
             }
 
             fetch('/api/withdraw', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ amount, paymentMethodId })
+                body: JSON.stringify({ amount, wallet_address: walletAddress })
             })
             .then(res => res.json())
             .then(data => {
@@ -52,6 +54,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     showToast(data.message, 'success');
                     // Reset input
                     document.getElementById('withdraw-amount').value = '';
+                    document.getElementById('withdraw-wallet').value = '';
                     
                     // Close bootstrap modal
                     const modalEl = document.getElementById('withdrawModal');
@@ -142,32 +145,63 @@ function loadDashboardDetails() {
                 // Modal balance display
                 document.getElementById('modal-available-balance').textContent = user.balance.toFixed(2);
 
-                // Populate withdrawal payment methods selection
+                // Populate saved crypto wallets for withdrawals.
                 populateWithdrawalMethods(user.payment_methods);
 
                 // Populate active investments list
                 renderInvestments(user.investments);
+                renderDepositHistory(user.deposits);
+                renderWithdrawalHistory(user.withdrawals);
             }
         })
         .catch(err => console.error('Dashboard load failed:', err));
 }
 
+function renderDepositHistory(deposits) {
+    const listDiv = document.getElementById('deposit-history-list');
+    if (!listDiv) return;
+    if (!deposits || deposits.length === 0) {
+        listDiv.innerHTML = '<p class="text-muted">No deposit requests yet.</p>';
+        return;
+    }
+
+    listDiv.innerHTML = `<div class="list-group">${deposits.map(deposit => `
+        <div class="list-group-item d-flex justify-content-between align-items-center gap-3">
+            <div><strong>$${Number(deposit.amount).toFixed(2)}</strong><br><small class="text-muted">${new Date(deposit.date_created).toLocaleDateString()}</small></div>
+            <span class="badge ${deposit.status === 'completed' ? 'bg-success' : deposit.status === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}">${deposit.status.toUpperCase()}</span>
+        </div>`).join('')}</div>`;
+}
+
+function renderWithdrawalHistory(withdrawals) {
+    const listDiv = document.getElementById('withdrawal-history-list');
+    if (!listDiv) return;
+    if (!withdrawals || withdrawals.length === 0) {
+        listDiv.innerHTML = '<p class="text-muted">No withdrawal requests yet.</p>';
+        return;
+    }
+
+    listDiv.innerHTML = `<div class="list-group">${withdrawals.map(withdrawal => `
+        <div class="list-group-item d-flex justify-content-between align-items-center gap-3">
+            <div><strong>$${Number(withdrawal.amount).toFixed(2)}</strong><br><small class="text-muted">${new Date(withdrawal.date_created).toLocaleDateString()} | ${withdrawal.wallet_address || 'Wallet unavailable'}</small></div>
+            <span class="badge ${withdrawal.status === 'completed' ? 'bg-success' : withdrawal.status === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}">${withdrawal.status.toUpperCase()}</span>
+        </div>`).join('')}</div>`;
+}
+
 function populateWithdrawalMethods(methods) {
-    const selectEl = document.getElementById('withdraw-payment-method');
+    const selectEl = document.getElementById('withdraw-saved-wallet');
     if (!selectEl) return;
 
     // Save the current selection value
     const currentVal = selectEl.value;
 
     // Reset dropdown
-    selectEl.innerHTML = '<option value="">-- Select Saved Method --</option>';
+    selectEl.innerHTML = '<option value="">Use a saved wallet</option>';
 
     if (methods && methods.length > 0) {
-        methods.forEach(method => {
-            const typeLabel = method.method_type === 'momo' ? 'MoMo' : (method.method_type === 'card' ? 'Card' : 'Crypto');
+        methods.filter(method => method.method_type === 'crypto').forEach(method => {
             const option = document.createElement('option');
-            option.value = method.id;
-            option.textContent = `${typeLabel} - ${method.provider} (${method.account_number})`;
+            option.value = method.account_number;
+            option.textContent = `${method.account_name} (${method.account_number})`;
             selectEl.appendChild(option);
         });
 

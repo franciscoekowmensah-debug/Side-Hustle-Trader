@@ -1,57 +1,98 @@
 document.addEventListener('DOMContentLoaded', () => {
     loadUserBalance();
 
-    const planPrices = {
-        'Regular': 20,
-        'Silver': 35,
-        'Bronze': 50,
-        'Gold': 80,
-        'Diamond': 100,
-        'VIP': 180,
-        'VVIP': 250
+    const plans = {
+        Regular: 20,
+        Silver: 35,
+        Bronze: 50,
+        Gold: 80,
+        Diamond: 100,
+        VIP: 180,
+        VVIP: 250
     };
 
-    // Find all investment plan buttons
-    const planButtons = document.querySelectorAll('.blog-item > a.btn-primary');
-    planButtons.forEach(btn => {
-        // Change href to # to prevent page reload
-        btn.setAttribute('href', '#');
-        
-        btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            const planName = btn.textContent.trim();
-            const amount = planPrices[planName];
+    document.querySelectorAll('.blog-item').forEach(card => {
+        const title = card.querySelector('h4');
+        const planName = title ? title.textContent.trim() : '';
+        const amount = plans[planName];
+        if (!amount) return;
 
-            if (!planName || !amount) {
-                showToast('Invalid investment plan selected.', 'error');
-                return;
-            }
+        card.dataset.planName = planName;
+        card.dataset.planAmount = amount;
 
-            confirmDialog(`Are you sure you want to invest $${amount} in the ${planName} plan?`).then(confirmed => {
-                if (!confirmed) return;
-
-                fetch('/api/invest', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ plan_name: planName, amount: amount })
-                })
-                .then(res => res.json())
-                .then(data => {
-                    if (data.success) {
-                        showToast(data.message, 'success');
-                        loadUserBalance();
-                    } else {
-                        showToast(data.error || 'Failed to complete investment.', 'error');
-                    }
-                })
-                .catch(err => {
-                    console.error(err);
-                    showToast('An error occurred processing your investment.', 'error');
-                });
+        card.querySelectorAll('.project-img, .blog-plus-icon a, a.btn-primary, .my-4 a.h4').forEach(trigger => {
+            trigger.setAttribute('href', '#');
+            trigger.removeAttribute('data-lightbox');
+            trigger.addEventListener('click', event => {
+                event.preventDefault();
+                event.stopPropagation();
+                showPlanDetails(planName, amount);
             });
         });
     });
 });
+
+function showPlanDetails(planName, amount) {
+    const dailyReturn = (amount * 0.05).toFixed(2);
+    let modal = document.getElementById('planDetailsModal');
+    if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'planDetailsModal';
+        modal.className = 'modal fade';
+        modal.tabIndex = -1;
+        modal.innerHTML = `
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content text-dark">
+                    <div class="modal-header">
+                        <h5 class="modal-title" id="plan-details-title"></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p id="plan-details-copy"></p>
+                        <div class="alert alert-info mb-0">Returns are credited once per day indefinitely while this investment remains active.</div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="button" class="btn btn-primary" id="confirm-plan-investment">Invest Now</button>
+                    </div>
+                </div>
+            </div>`;
+        document.body.appendChild(modal);
+    }
+
+    modal.querySelector('#plan-details-title').textContent = `${planName} Plan`;
+    modal.querySelector('#plan-details-copy').textContent = `Invest $${amount.toFixed(2)} and earn 5% per day: $${dailyReturn} every day, indefinitely.`;
+    modal.querySelector('#confirm-plan-investment').onclick = () => investInPlan(planName, amount);
+    const modalInstance = bootstrap.Modal.getInstance(modal) || new bootstrap.Modal(modal);
+    modalInstance.show();
+}
+
+function investInPlan(planName, amount) {
+    confirmDialog(`Are you sure you want to invest $${amount} in the ${planName} plan?`).then(confirmed => {
+        if (!confirmed) return;
+
+        fetch('/api/invest', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ plan_name: planName, amount })
+        })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    showToast(data.message, 'success');
+                    const modal = document.getElementById('planDetailsModal');
+                    bootstrap.Modal.getInstance(modal)?.hide();
+                    loadUserBalance();
+                } else {
+                    showToast(data.error || 'Failed to complete investment.', 'error');
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                showToast('An error occurred processing your investment.', 'error');
+            });
+    });
+}
 
 function loadUserBalance() {
     fetch('/api/auth/me')

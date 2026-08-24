@@ -62,6 +62,39 @@ document.addEventListener('DOMContentLoaded', () => {
 function loadDashboardData() {
     loadUsers();
     loadDeposits();
+    loadWithdrawals();
+}
+
+function loadWithdrawals() {
+    const pendingTableBody = document.getElementById('pending-withdrawals-table-body');
+    const completedTableBody = document.getElementById('completed-withdrawals-table-body');
+    if (!pendingTableBody || !completedTableBody) return;
+    fetch('/api/admin/withdrawals')
+        .then(res => res.json())
+        .then(data => {
+            if (!data.success) {
+                pendingTableBody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Failed to load withdrawals: ${data.error}</td></tr>`;
+                completedTableBody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Failed to load withdrawals: ${data.error}</td></tr>`;
+                return;
+            }
+            const pending = data.withdrawals.filter(withdrawal => withdrawal.status === 'pending');
+            const completed = data.withdrawals.filter(withdrawal => withdrawal.status === 'completed');
+            document.getElementById('stat-pending-withdrawals').innerText = pending.length;
+            document.getElementById('stat-completed-withdrawals').innerText = completed.length;
+            pendingTableBody.innerHTML = pending.length ? pending.map(withdrawal => withdrawalRow(withdrawal, true)).join('') : '<tr><td colspan="8" class="text-center">No pending withdrawal approvals.</td></tr>';
+            completedTableBody.innerHTML = completed.length ? completed.map(withdrawal => withdrawalRow(withdrawal, false)).join('') : '<tr><td colspan="7" class="text-center">No completed withdrawals.</td></tr>';
+        })
+        .catch(err => {
+            console.error(err);
+            pendingTableBody.innerHTML = '<tr><td colspan="8" class="text-center text-danger">Error retrieving withdrawal list.</td></tr>';
+            completedTableBody.innerHTML = '<tr><td colspan="7" class="text-center text-danger">Error retrieving withdrawal list.</td></tr>';
+        });
+}
+
+function withdrawalRow(withdrawal, pending) {
+    const status = pending ? '<span class="badge bg-warning text-dark">Pending</span>' : '<span class="badge bg-success">Approved</span>';
+    const actions = pending ? `<td class="text-end"><button class="btn btn-sm btn-success me-1" onclick="approveWithdrawal(${withdrawal.id})"><i class="fa fa-check"></i> Approve</button><button class="btn btn-sm btn-danger" onclick="rejectWithdrawal(${withdrawal.id})"><i class="fa fa-times"></i> Reject</button></td>` : '';
+    return `<tr><td>#${withdrawal.id}</td><td>${withdrawal.user_name}</td><td>${withdrawal.user_email}</td><td>$${Number(withdrawal.amount).toFixed(2)}</td><td><code>${withdrawal.wallet_address}</code></td><td>${new Date(withdrawal.date_created).toLocaleString()}</td><td>${status}</td>${actions}</tr>`;
 }
 
 function loadUsers() {
@@ -244,7 +277,8 @@ function viewUserDetails(userId) {
                     <div class="col-md-6">
                         <h6>Basic Details</h6>
                         <table class="table table-bordered">
-                            <tr><th>Name</th><td>${user.name}</td></tr>
+                            <tr><th>Full Name</th><td>${[user.first_name, user.last_name].filter(Boolean).join(' ') || user.name}</td></tr>
+                            <tr><th>Username</th><td>${user.name}</td></tr>
                             <tr><th>Email</th><td>${user.email}</td></tr>
                             <tr><th>Nickname</th><td>${user.nickname || '-'}</td></tr>
                             <tr><th>Phone</th><td>${user.phone || '-'}</td></tr>
@@ -348,6 +382,35 @@ function rejectDeposit(depositId) {
                 console.error(err);
                 showToast('Error rejecting deposit.', 'error');
             });
+        });
+    });
+}
+
+function approveWithdrawal(withdrawalId) {
+    confirmDialog('Approve this crypto withdrawal request?').then(confirmed => {
+        if (!confirmed) return;
+        fetch(`/api/admin/withdrawals/approve/${withdrawalId}`, { method: 'POST' })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) { showToast(data.message, 'success'); loadDashboardData(); }
+                else showToast(data.error || 'Approval failed.', 'error');
+            })
+            .catch(err => { console.error(err); showToast('Error approving withdrawal.', 'error'); });
+    });
+}
+
+function rejectWithdrawal(withdrawalId) {
+    inputDialog('Why is this withdrawal being rejected?', 'Reject withdrawal', 'Enter the reason').then(reason => {
+        if (!reason) { showToast('A rejection reason is required.', 'warning'); return; }
+        confirmDialog('Reject this withdrawal and return the reserved balance?').then(confirmed => {
+            if (!confirmed) return;
+            fetch(`/api/admin/withdrawals/reject/${withdrawalId}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) { showToast(data.message, 'success'); loadDashboardData(); }
+                    else showToast(data.error || 'Rejection failed.', 'error');
+                })
+                .catch(err => { console.error(err); showToast('Error rejecting withdrawal.', 'error'); });
         });
     });
 }

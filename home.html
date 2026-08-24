@@ -129,7 +129,7 @@
                             <div class="text-success mb-2"><i class="fas fa-hand-holding-usd fa-3x"></i></div>
                             <h5 class="text-dark">Total Yield Earnings</h5>
                             <h3 class="display-6 text-success">$<span id="user-earnings">0.00</span></h3>
-                            <button id="simulate-yield-btn" class="btn btn-success rounded-pill mt-3 w-100">Simulate 1-Day Return</button>
+                            <button id="simulate-yield-btn" class="btn btn-success rounded-pill mt-3 w-100">Check-In Today</button>
                         </div>
                     </div>
                     <!-- Tier / Referral Card -->
@@ -149,6 +149,24 @@
                             <h5 class="text-dark mb-3"><i class="fas fa-chart-line text-primary me-2"></i>Active Investment Plans</h5>
                             <div id="investments-list">
                                 <p class="text-muted">Loading active investments...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row g-4 mb-5">
+                    <div class="col-lg-6">
+                        <div class="bg-light p-4 rounded shadow-sm h-100">
+                            <h5 class="text-dark mb-3"><i class="fas fa-arrow-down text-success me-2"></i>Deposit History</h5>
+                            <div id="deposit-history-list">
+                                <p class="text-muted">Loading deposit history...</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg-6">
+                        <div class="bg-light p-4 rounded shadow-sm h-100">
+                            <h5 class="text-dark mb-3"><i class="fas fa-arrow-up text-primary me-2"></i>Withdrawal History</h5>
+                            <div id="withdrawal-history-list">
+                                <p class="text-muted">Loading withdrawal history...</p>
                             </div>
                         </div>
                     </div>
@@ -306,11 +324,12 @@
                             <input type="number" id="withdraw-amount" class="form-control" placeholder="Enter amount" min="1">
                         </div>
                         <div class="mb-3">
-                            <label class="form-label">Select Payment Method</label>
-                            <select id="withdraw-payment-method" class="form-control">
-                                <option value="">-- Select Saved Method --</option>
+                            <label class="form-label" for="withdraw-wallet">Crypto Wallet Address</label>
+                            <input type="text" id="withdraw-wallet" class="form-control font-monospace" placeholder="Enter the wallet to receive USDT">
+                            <select id="withdraw-saved-wallet" class="form-control mt-2">
+                                <option value="">Use a saved wallet</option>
                             </select>
-                            <small class="text-muted"><a href="profile.html">Add or edit payment methods in your Profile.</a></small>
+                            <small class="text-muted"><a href="profile.html">Manage saved crypto wallets in your Profile.</a></small>
                         </div>
                     </div>
                     <div class="modal-footer">

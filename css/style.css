@@ -237,6 +237,47 @@
 #searchModal .modal-content {
     background: rgba(250, 250, 250, .6);
 }
+
+#account-nav {
+    min-width: 0;
+}
+
+#notifications-menu {
+    min-width: 320px;
+    max-width: min(380px, calc(100vw - 1.5rem));
+    white-space: normal;
+    overflow-wrap: anywhere;
+    z-index: 1055;
+}
+
+#notifications-list {
+    max-height: min(60vh, 420px);
+    overflow-y: auto;
+}
+
+@media (max-width: 991px) {
+    #account-nav {
+        width: 100%;
+        margin-left: 0 !important;
+        padding: .75rem 0;
+        flex-wrap: wrap !important;
+        gap: .5rem;
+    }
+
+    #notifications-nav-item {
+        position: static;
+    }
+
+    #notifications-menu {
+        position: fixed !important;
+        top: 4.5rem !important;
+        right: .75rem !important;
+        left: .75rem !important;
+        width: auto;
+        min-width: 0;
+        transform: none !important;
+    }
+}
 /*** Navbar End ***/
 
 @media (max-width: 575.98px) {
@@ -267,6 +308,43 @@
 
     .blog-item {
         padding: 1.25rem !important;
+    }
+
+    .container-fluid.py-5,
+    .container-fluid.blog,
+    .container-fluid.faq,
+    .container-fluid.project,
+    .container-fluid.service,
+    .container-fluid.team,
+    .container-fluid.testimonial {
+        padding-top: 2.5rem !important;
+        padding-bottom: 2.5rem !important;
+    }
+
+    .modal-dialog {
+        margin: .75rem;
+    }
+
+    .modal-footer,
+    .modal-footer .btn {
+        width: 100%;
+    }
+
+    .modal-footer {
+        gap: .5rem;
+    }
+
+    .display-6 {
+        font-size: 1.8rem;
+    }
+
+    .table-responsive table {
+        min-width: 720px;
+    }
+
+    .back-to-top {
+        right: 1rem;
+        bottom: 1rem;
     }
 }
 

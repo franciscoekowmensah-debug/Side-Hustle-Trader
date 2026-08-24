@@ -429,87 +429,38 @@
                                 </h2>
                                 <div id="collapseThree" class="accordion-collapse collapse" aria-labelledby="headingThree" data-bs-parent="#accordionExample">
                                     <div class="accordion-body my-2">
-                                        <h5>Saved Payment Methods:</h5>
+                                        <h5>Saved Withdrawal Wallets:</h5>
                                         <div id="saved-payment-methods" class="mb-4">
                                             <p class="text-muted">No saved payment methods yet.</p>
                                         </div>
                                         <hr>
-                                        <h5>Add Payment Method:</h5>
-                                         <div class="mb-3">
-                                             <label class="form-label">Method Type</label>
-                                             <select id="payment-type" class="form-control">
-                                                 <option value="momo">Mobile Money (MoMo)</option>
-                                                 <option value="card">Bank Card (Visa/Mastercard)</option>
-                                                 <option value="crypto">Cryptocurrency Deposit</option>
-                                             </select>
+                                        <h5>Add Crypto Wallet:</h5>
+                                         <div id="crypto-fields" class="payment-method-fields">
+                                             <div class="mb-3">
+                                                 <label class="form-label" for="crypto-wallet-address">Wallet Address</label>
+                                                 <input type="text" id="crypto-wallet-address" class="form-control font-monospace" placeholder="Enter your withdrawal wallet address">
+                                             </div>
+                                             <div class="mb-3">
+                                                 <label class="form-label" for="crypto-wallet-name">Wallet Label</label>
+                                                 <input type="text" id="crypto-wallet-name" class="form-control" placeholder="e.g. My USDT wallet">
+                                             </div>
+                                             <button id="crypto-save-wallet-btn" class="btn btn-primary rounded-pill text-white py-2 px-4 w-100 mt-2">Save Crypto Wallet</button>
                                          </div>
-
-                                         <!-- Mobile Money Fields -->
-                                         <div id="momo-fields" class="payment-method-fields">
-                                             <div class="mb-3">
-                                                 <label class="form-label">MoMo Network Provider</label>
-                                                 <select id="momo-provider" class="form-control">
-                                                     <option value="MTN">MTN Mobile Money</option>
-                                                     <option value="Telecel Cash">Telecel Cash</option>
-                                                     <option value="AirtelTigo">AirtelTigo Cash</option>
-                                                 </select>
+                                         <hr>
+                                         <h5>Deposit Wallet</h5>
+                                         <div class="alert alert-warning mb-0">
+                                             <p class="mb-1"><strong>Company Deposit Wallet Address:</strong></p>
+                                             <div class="input-group mb-2">
+                                                 <input type="text" id="company-wallet-addr" class="form-control bg-light text-dark font-monospace" value="TYd45kLsmvW34mNZqEwLg3b1a8c90KjL92" readonly>
+                                                 <button class="btn btn-outline-dark btn-sm" id="copy-wallet-btn">Copy</button>
                                              </div>
-                                             <div class="mb-3">
-                                                 <label class="form-label">MoMo Account Number</label>
-                                                 <input type="text" id="momo-number" class="form-control" placeholder="e.g. 0244123456">
-                                             </div>
-                                             <div class="mb-3">
-                                                 <label class="form-label">MoMo Account Name</label>
-                                                 <input type="text" id="momo-name" class="form-control" placeholder="e.g. Samuel Amponsah">
-                                             </div>
-                                             <button id="add-momo-btn" class="btn btn-primary rounded-pill text-white py-2 px-4 w-100 mt-2">Save MoMo Account</button>
+                                             <small class="text-dark">Send USDT (TRC-20) to this company address. This is for deposits only and is separate from your saved withdrawal wallet.</small>
                                          </div>
-
-                                         <!-- Bank Card Fields -->
-                                         <div id="card-fields" class="payment-method-fields" style="display: none;">
-                                             <div class="mb-3">
-                                                 <label class="form-label">Card Provider</label>
-                                                 <select id="card-provider" class="form-control">
-                                                     <option value="Visa">Visa Card</option>
-                                                     <option value="Mastercard">Mastercard</option>
-                                                 </select>
-                                             </div>
-                                             <div class="mb-3">
-                                                 <label class="form-label">Card Number</label>
-                                                 <input type="text" id="card-number" class="form-control" placeholder="4111 2222 3333 4444">
-                                             </div>
-                                             <div class="mb-3">
-                                                 <label class="form-label">Cardholder Name</label>
-                                                 <input type="text" id="card-name" class="form-control" placeholder="e.g. John Doe">
-                                             </div>
-                                             <div class="row">
-                                                 <div class="col-6 mb-3">
-                                                     <label class="form-label">Expiry Date</label>
-                                                     <input type="text" id="card-expiry" class="form-control" placeholder="MM/YY">
-                                                 </div>
-                                                 <div class="col-6 mb-3">
-                                                     <label class="form-label">CVV</label>
-                                                     <input type="password" id="card-cvv" class="form-control" placeholder="123" maxlength="3">
-                                                 </div>
-                                             </div>
-                                             <button id="add-card-btn" class="btn btn-primary rounded-pill text-white py-2 px-4 w-100 mt-2">Save Card Details</button>
+                                         <div class="mt-3">
+                                             <label class="form-label" for="crypto-amount">Amount ($ value to deposit)</label>
+                                             <input type="number" id="crypto-amount" class="form-control" placeholder="e.g. 500">
                                          </div>
-
-                                         <!-- Crypto Fields -->
-                                         <div id="crypto-fields" class="payment-method-fields" style="display: none;">
-                                             <div class="alert alert-warning">
-                                                 <p class="mb-1"><strong>Deposit Wallet Address:</strong></p>
-                                                 <div class="input-group mb-2">
-                                                     <input type="text" id="company-wallet-addr" class="form-control bg-light text-dark font-monospace" value="TYd45kLsmvW34mNZqEwLg3b1a8c90KjL92" readonly>
-                                                     <button class="btn btn-outline-dark btn-sm" id="copy-wallet-btn">Copy</button>
-                                                 </div>
-                                                 <small class="text-dark">Send USDT (TRC-20) network token to this address. Fill in details below to confirm.</small>
-                                             </div>
-                                             <div class="mb-3">
-                                                 <label class="form-label">Amount ($ value to deposit)</label>
-                                                 <input type="number" id="crypto-amount" class="form-control" placeholder="e.g. 500">
-                                             </div>
-                                             <button id="crypto-confirm-btn" class="btn btn-success rounded-pill text-white py-2 px-4 w-100 mt-2">I have paid</button>
+                                         <button id="crypto-confirm-btn" class="btn btn-success rounded-pill text-white py-2 px-4 w-100 mt-2">I have paid</button>
                                          </div>
                                     </div>
                                 </div>
@@ -532,6 +483,29 @@
                                         <div id="withdrawals-list">
                                             <p class="text-muted">No withdrawals yet.</p>
                                         </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="accordion-item border-0 mb-0">
+                                <h2 class="accordion-header" id="headingSecurity">
+                                    <button class="accordion-button collapsed text-dark fs-5 fw-bold rounded-top" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSecurity" aria-expanded="false" aria-controls="collapseSecurity">
+                                        Security
+                                    </button>
+                                </h2>
+                                <div id="collapseSecurity" class="accordion-collapse collapse" aria-labelledby="headingSecurity" data-bs-parent="#accordionExample">
+                                    <div class="accordion-body my-2">
+                                        <h5>Change Password</h5>
+                                        <form id="profile-change-password-form">
+                                            <div class="mb-3"><label class="form-label" for="profile-current-password">Current Password</label><input type="password" class="form-control" id="profile-current-password" required></div>
+                                            <div class="mb-3"><label class="form-label" for="profile-new-password">New Password</label><input type="password" class="form-control" id="profile-new-password" minlength="4" required></div>
+                                            <div class="mb-3"><label class="form-label" for="profile-confirm-password">Confirm New Password</label><input type="password" class="form-control" id="profile-confirm-password" minlength="4" required></div>
+                                            <button type="submit" class="btn btn-primary rounded-pill py-2 px-4">Change Password</button>
+                                        </form>
+                                        <hr>
+                                        <h5 class="text-danger">Delete Account</h5>
+                                        <p class="text-muted">Deleting your account permanently removes your profile, investments, wallets, and transaction history.</p>
+                                        <button type="button" id="delete-account-btn" class="btn btn-outline-danger rounded-pill py-2 px-4">Delete My Account</button>
                                     </div>
                                 </div>
                             </div>

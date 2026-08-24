@@ -67,7 +67,9 @@ function createTables() {
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL,
             amount REAL NOT NULL,
+            wallet_address TEXT NOT NULL,
             status TEXT DEFAULT 'pending',
+            rejection_reason TEXT,
             date_created DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
         )`);
@@ -124,6 +126,17 @@ function createTables() {
                 }
                 if (!info.some(col => col.name === 'last_yield_date')) {
                     db.run(`ALTER TABLE investments ADD COLUMN last_yield_date TEXT`);
+                }
+            }
+        });
+
+        db.all("PRAGMA table_info(withdrawals)", (err, info) => {
+            if (!err && info) {
+                if (!info.some(col => col.name === 'wallet_address')) {
+                    db.run(`ALTER TABLE withdrawals ADD COLUMN wallet_address TEXT NOT NULL DEFAULT ''`);
+                }
+                if (!info.some(col => col.name === 'rejection_reason')) {
+                    db.run(`ALTER TABLE withdrawals ADD COLUMN rejection_reason TEXT`);
                 }
             }
         });

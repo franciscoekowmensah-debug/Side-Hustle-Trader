@@ -43,52 +43,21 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // Save Mobile Money Account
-    const addMomoBtn = document.getElementById('add-momo-btn');
-    if (addMomoBtn) {
-        addMomoBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            const provider = document.getElementById('momo-provider').value;
-            const number = document.getElementById('momo-number').value.trim();
-            const name = document.getElementById('momo-name').value.trim();
-
-            if (!number || !name) {
-                showToast('Please fill in all MoMo fields.', 'warning');
+    const saveCryptoWalletBtn = document.getElementById('crypto-save-wallet-btn');
+    if (saveCryptoWalletBtn) {
+        saveCryptoWalletBtn.addEventListener('click', event => {
+            event.preventDefault();
+            const wallet = document.getElementById('crypto-wallet-address').value.trim();
+            const label = document.getElementById('crypto-wallet-name').value.trim() || 'Crypto wallet';
+            if (wallet.length < 20) {
+                showToast('Please enter a valid crypto wallet address.', 'warning');
                 return;
             }
-
             savePaymentMethod({
-                method_type: 'momo',
-                provider: provider,
-                account_number: number,
-                account_name: name
-            });
-        });
-    }
-
-    // Save Bank Card Details
-    const addCardBtn = document.getElementById('add-card-btn');
-    if (addCardBtn) {
-        addCardBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            const provider = document.getElementById('card-provider').value;
-            const number = document.getElementById('card-number').value.trim();
-            const name = document.getElementById('card-name').value.trim();
-            const expiry = document.getElementById('card-expiry').value.trim();
-            const cvv = document.getElementById('card-cvv').value.trim();
-
-            if (!number || !name || !expiry || !cvv) {
-                showToast('Please fill in all card fields.', 'warning');
-                return;
-            }
-
-            savePaymentMethod({
-                method_type: 'card',
-                provider: provider,
-                account_number: number,
-                account_name: name,
-                expiry_date: expiry,
-                cvv: cvv
+                method_type: 'crypto',
+                provider: 'USDT TRC-20',
+                account_number: wallet,
+                account_name: label
             });
         });
     }
@@ -127,29 +96,61 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
     }
+
+    const changePasswordForm = document.getElementById('profile-change-password-form');
+    if (changePasswordForm) {
+        changePasswordForm.addEventListener('submit', event => {
+            event.preventDefault();
+            const current_password = document.getElementById('profile-current-password').value;
+            const new_password = document.getElementById('profile-new-password').value;
+            const confirmPassword = document.getElementById('profile-confirm-password').value;
+            if (new_password !== confirmPassword) {
+                showToast('New passwords do not match.', 'warning');
+                return;
+            }
+
+            fetch('/api/profile/change-password', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ current_password, new_password })
+            })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        showToast(data.message, 'success');
+                        changePasswordForm.reset();
+                    } else {
+                        showToast(data.error || 'Failed to change password.', 'error');
+                    }
+                })
+                .catch(() => showToast('Failed to change password.', 'error'));
+        });
+    }
+
+    const deleteAccountBtn = document.getElementById('delete-account-btn');
+    if (deleteAccountBtn) {
+        deleteAccountBtn.addEventListener('click', () => {
+            confirmDialog('Delete your account permanently? This cannot be undone.').then(confirmed => {
+                if (!confirmed) return;
+                fetch('/api/profile/account', { method: 'DELETE' })
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.success) {
+                            showToast(data.message, 'success');
+                            window.location.href = '/login.html';
+                        } else {
+                            showToast(data.error || 'Failed to delete account.', 'error');
+                        }
+                    })
+                    .catch(() => showToast('Failed to delete account.', 'error'));
+            });
+        });
+    }
 });
 
 function setupPaymentTypeToggle() {
-    const paymentTypeSelect = document.getElementById('payment-type');
-    if (paymentTypeSelect) {
-        paymentTypeSelect.addEventListener('change', () => {
-            const selectedType = paymentTypeSelect.value;
-            
-            // Hide all field containers
-            document.querySelectorAll('.payment-method-fields').forEach(container => {
-                container.style.display = 'none';
-            });
-            
-            // Show selected container
-            if (selectedType === 'momo') {
-                document.getElementById('momo-fields').style.display = 'block';
-            } else if (selectedType === 'card') {
-                document.getElementById('card-fields').style.display = 'block';
-            } else if (selectedType === 'crypto') {
-                document.getElementById('crypto-fields').style.display = 'block';
-            }
-        });
-    }
+    const cryptoFields = document.getElementById('crypto-fields');
+    if (cryptoFields) cryptoFields.style.display = 'block';
 }
 
 function loadProfileDetails() {
@@ -215,14 +216,9 @@ function savePaymentMethod(payload) {
         if (data.success) {
             showToast('Payment method saved!', 'success');
             // Clear inputs
-            if (payload.method_type === 'momo') {
-                document.getElementById('momo-number').value = '';
-                document.getElementById('momo-name').value = '';
-            } else {
-                document.getElementById('card-number').value = '';
-                document.getElementById('card-name').value = '';
-                document.getElementById('card-expiry').value = '';
-                document.getElementById('card-cvv').value = '';
+            if (payload.method_type === 'crypto') {
+                document.getElementById('crypto-wallet-address').value = '';
+                document.getElementById('crypto-wallet-name').value = '';
             }
             loadProfileDetails();
         } else {
@@ -236,24 +232,16 @@ function renderPaymentMethods(methods) {
     const listDiv = document.getElementById('saved-payment-methods');
     if (!listDiv) return;
 
-    if (!methods || methods.length === 0) {
+    const cryptoMethods = (methods || []).filter(method => method.method_type === 'crypto');
+    if (cryptoMethods.length === 0) {
         listDiv.innerHTML = '<p class="text-muted">No saved payment methods yet.</p>';
         return;
     }
 
     let html = '<div class="list-group">';
-    methods.forEach(method => {
-        let typeLabel = '';
-        let detailsStr = '';
-        if (method.method_type === 'momo') {
-            typeLabel = `MoMo (${method.provider})`;
-            detailsStr = `No: ${method.account_number} | Holder: ${method.account_name}`;
-        } else if (method.method_type === 'card') {
-            typeLabel = `Card (${method.provider})`;
-            // Mask card details except last 4
-            const maskedCard = method.account_number.replace(/\d(?=\d{4})/g, "*");
-            detailsStr = `No: ${maskedCard} | Exp: ${method.expiry_date} | Holder: ${method.account_name}`;
-        }
+    cryptoMethods.forEach(method => {
+        const typeLabel = `Crypto wallet (${method.provider})`;
+        const detailsStr = `${method.account_name}: ${method.account_number}`;
         
         html += `
             <div class="list-group-item d-flex justify-content-between align-items-center">
@@ -335,7 +323,7 @@ function renderWithdrawals(withdrawals) {
             <li class="list-group-item d-flex justify-content-between align-items-center">
                 <div>
                     <strong>Withdrew $${w.amount}</strong><br>
-                    <span class="text-muted">Requested on ${dateStr}</span>
+                    <span class="text-muted">Requested on ${dateStr} | Wallet: ${w.wallet_address || 'Not provided'}</span>
                 </div>
                 <span class="badge bg-info rounded-pill">${w.status.toUpperCase()}</span>
             </li>
