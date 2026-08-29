@@ -83,20 +83,20 @@
                     <div class="collapse navbar-collapse" id="navbarCollapse">
                         <div class="navbar-nav ms-auto py-0">
                             <!-- Cisco don't touch -->
-                            <div class="nav-item dropdown">
+                            <!-- <div class="nav-item dropdown active">
                                 <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown">Menu</a>
                                 <div class="dropdown-menu m-0">
                                     <a href="#" class="dropdown-item">Withdraw</a>
                                     <a href="#" class="dropdown-item">W. History</a>
                                     <a href="#" class="dropdown-item">Total Earnings</a>
                                 </div>
-                            </div>
-                            <div class="nav-item dropdown active">
-                                <a href="#" class="nav-link dropdown-toggle active" data-bs-toggle="dropdown">Pages</a>
+                            </div> -->
+                            <div class="nav-item dropdown">
+                                <a href="#" class="nav-link dropdown-toggle active" data-bs-toggle="dropdown">Services</a>
                                 <div class="dropdown-menu m-0">
                                     <a href="invest.html" class="dropdown-item">Invest</a>
                                     <a href="invite.html" class="dropdown-item">Invite a friend</a>
-                                    <a href="about.html" class="dropdown-item">About</a>
+                                    <!-- <a href="about.html" class="dropdown-item">About</a> -->
                                 </div>
                             </div>
                         </div>
@@ -202,7 +202,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="project-item h-100">
+                    <!-- <div class="project-item h-100">
                         <div class="project-img">
                             <img src="img/projects-1.jpg" class="img-fluid w-100 rounded" alt="Image">
                         </div>
@@ -216,7 +216,7 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
+                    </div> -->
                 </div>
             </div>
         </div>
@@ -230,8 +230,8 @@
             <div class="col-md-6 col-lg-6 col-xl-3">
                 <div class="footer-item d-flex flex-column">
                     <div class="footer-item">
-                        <h4 class="text-white mb-4">Newsletter</h4>
-                        <p class="mb-3">Welcome to Side Hustle Trader, where expertise meets innovation in the world of trading. Established in 2003, we have grown to become a trusted name in the industry, offering tailored solutions to meet the diverse needs of our clients.</p>
+                        <h4 class="text-white mb-4">Background</h4>
+                        <p class="mb-3">Founded in 2025 by a team of five, Side Hustle Trader aims to make secondary income streams accessible and manageable for individuals. The platform addresses the challenges of traditional financial markets by offering an intuitive, algorithm-driven ecosystem. It features proprietary automated strategies, transparent investment tiers, and strict risk management, allowing users to engage in market opportunities while maintaining control over their capital.</p>
                         <div class="position-relative mx-auto rounded-pill">
                             <input class="form-control rounded-pill w-100 py-3 ps-4 pe-5" type="text" placeholder="Enter your email">
                         </div>
@@ -241,11 +241,8 @@
             <div class="col-md-6 col-lg-6 col-xl-3">
                 <div class="footer-item d-flex flex-column">
                     <h4 class="text-white mb-4">Explore</h4>
-                    <a href="#"><i class="fas fa-angle-right me-2"></i> Home</a>
-                    <a href="#"><i class="fas fa-angle-right me-2"></i> Services</a>
-                    <a href="#"><i class="fas fa-angle-right me-2"></i> About Us</a>
-                    <a href="#"><i class="fas fa-angle-right me-2"></i> Latest Projects</a>
-                    <a href="#"><i class="fas fa-angle-right me-2"></i> testimonial</a>
+                    <a href="invest.html"><i class="fas fa-angle-right me-2"></i> Services</a>
+                    <a href="about.html"><i class="fas fa-angle-right me-2"></i> About Us</a>
                     <a href="#"><i class="fas fa-angle-right me-2"></i> Our Team</a>
                     <a href="#"><i class="fas fa-angle-right me-2"></i> Contact Us</a>
                 </div>
@@ -319,6 +316,9 @@
                     </div>
                     <div class="modal-body">
                         <p>Available Balance: <strong>$ <span id="modal-available-balance">0.00</span></strong></p>
+                        <div id="withdrawal-eligibility-message" class="alert alert-info" role="status">
+                            Your first withdrawal unlocks after you have earned $25.00 in yield. Keep growing your earnings and you will be ready to withdraw whenever you need.
+                        </div>
                         <div class="mb-3">
                             <label class="form-label">Withdrawal Amount ($)</label>
                             <input type="number" id="withdraw-amount" class="form-control" placeholder="Enter amount" min="1">
@@ -334,7 +334,7 @@
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                        <button type="button" id="confirm-withdraw-btn" class="btn btn-primary">Confirm Withdraw</button>
+                        <button type="button" id="confirm-withdraw-btn" class="btn btn-primary" disabled>Confirm Withdraw</button>
                     </div>
                 </div>
             </div>

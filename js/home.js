@@ -144,6 +144,7 @@ function loadDashboardDetails() {
                 
                 // Modal balance display
                 document.getElementById('modal-available-balance').textContent = user.balance.toFixed(2);
+                updateWithdrawalEligibility(user.earnings);
 
                 // Populate saved crypto wallets for withdrawals.
                 populateWithdrawalMethods(user.payment_methods);
@@ -155,6 +156,25 @@ function loadDashboardDetails() {
             }
         })
         .catch(err => console.error('Dashboard load failed:', err));
+}
+
+function updateWithdrawalEligibility(earnings) {
+    const eligibilityMessage = document.getElementById('withdrawal-eligibility-message');
+    const confirmWithdrawBtn = document.getElementById('confirm-withdraw-btn');
+    if (!eligibilityMessage || !confirmWithdrawBtn) return;
+
+    const totalEarnings = Number(earnings) || 0;
+    const withdrawalUnlocked = totalEarnings >= 25;
+    confirmWithdrawBtn.disabled = !withdrawalUnlocked;
+
+    if (withdrawalUnlocked) {
+        eligibilityMessage.className = 'alert alert-success';
+        eligibilityMessage.textContent = 'You have unlocked withdrawals. You can request a withdrawal anytime your available balance covers the amount.';
+    } else {
+        const remaining = (25 - totalEarnings).toFixed(2);
+        eligibilityMessage.className = 'alert alert-info';
+        eligibilityMessage.textContent = `You are $${remaining} away from your first withdrawal. Earn $25.00 in yield to unlock withdrawals anytime.`;
+    }
 }
 
 function renderDepositHistory(deposits) {

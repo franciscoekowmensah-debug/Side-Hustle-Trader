@@ -96,6 +96,235 @@
     border-bottom: 1px solid #a0a5a8;
     line-height: 2;
   }
+
+  /* Terms and Conditions */
+  .terms-consent {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: min(100%, 350px);
+    margin-top: 12px;
+    color: #6f767b;
+    font-size: 11px;
+    line-height: 1.5;
+    user-select: none;
+  }
+  .terms-consent input {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+    accent-color: #4B70E2;
+  }
+  .terms-link {
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid currentColor;
+    color: #4B70E2;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .terms-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(24, 24, 24, 0.5);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .terms-modal.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .terms-modal__content {
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 720px);
+    max-height: min(680px, calc(100vh - 48px));
+    overflow: hidden;
+    border-radius: 14px;
+    background: #ecf0f3;
+    color: #4f565b;
+    box-shadow: 12px 12px 30px rgba(24, 24, 24, 0.22), -8px -8px 20px rgba(249, 249, 249, 0.65);
+    transform: translateY(12px);
+    transition: transform 0.2s ease;
+  }
+  .terms-modal.is-open .terms-modal__content {
+    transform: translateY(0);
+  }
+  .terms-modal__header,
+  .terms-modal__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 0 0 auto;
+    padding: 22px 26px;
+  }
+  .terms-modal__header {
+    border-bottom: 1px solid #d7dde2;
+  }
+  .terms-modal__header h2 {
+    margin: 3px 0 4px;
+    color: #181818;
+    font-size: 24px;
+  }
+  .terms-modal__eyebrow,
+  .terms-modal__updated {
+    margin: 0;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .terms-modal__eyebrow { color: #4B70E2; font-weight: 700; }
+  .terms-modal__updated { color: #8b9398; }
+  .terms-modal__close {
+    border: 0;
+    color: #6f767b;
+    background: transparent;
+    font-size: 30px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .terms-modal__body {
+    overflow-y: auto;
+    padding: 24px 26px;
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  .terms-modal__body h3 { margin: 0 0 7px; color: #181818; font-size: 14px; }
+  .terms-modal__body p { margin: 0 0 16px; }
+  .terms-modal__footer { justify-content: flex-end; border-top: 1px solid #d7dde2; }
+  .terms-modal__agree {
+    padding: 10px 24px;
+    border: 0;
+    border-radius: 20px;
+    color: #fff;
+    background: #4B70E2;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /Privacy Policy */
+  .privacy-consent {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: min(100%, 350px);
+    margin-top: 12px;
+    color: #6f767b;
+    font-size: 11px;
+    line-height: 1.5;
+    user-select: none;
+  }
+  .privacy-consent input {
+    flex: 0 0 auto;
+    width: 16px;
+    height: 16px;
+    margin-top: 1px;
+    accent-color: #4B70E2;
+  }
+  .privacy-link {
+    padding: 0;
+    border: 0;
+    border-bottom: 1px solid currentColor;
+    color: #4B70E2;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .privacy-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: rgba(24, 24, 24, 0.5);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease;
+  }
+  .privacy-modal.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .privacy-modal__content {
+    display: flex;
+    flex-direction: column;
+    width: min(100%, 720px);
+    max-height: min(680px, calc(100vh - 48px));
+    overflow: hidden;
+    border-radius: 14px;
+    background: #ecf0f3;
+    color: #4f565b;
+    box-shadow: 12px 12px 30px rgba(24, 24, 24, 0.22), -8px -8px 20px rgba(249, 249, 249, 0.65);
+    transform: translateY(12px);
+    transition: transform 0.2s ease;
+  }
+  .privacy-modal.is-open .privacy-modal__content {
+    transform: translateY(0);
+  }
+  .privacy-modal__header,
+  .privacy-modal__footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 0 0 auto;
+    padding: 22px 26px;
+  }
+  .privacy-modal__header {
+    border-bottom: 1px solid #d7dde2;
+  }
+  .privacy-modal__header h2 {
+    margin: 3px 0 4px;
+    color: #181818;
+    font-size: 24px;
+  }
+  .privacy-modal__eyebrow,
+  .privacy-modal__updated {
+    margin: 0;
+    font-size: 10px;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+  }
+  .privacy-modal__eyebrow { color: #4B70E2; font-weight: 700; }
+  .privacy-modal__updated { color: #8b9398; }
+  .privacy-modal__close {
+    border: 0;
+    color: #6f767b;
+    background: transparent;
+    font-size: 30px;
+    line-height: 1;
+    cursor: pointer;
+  }
+  .privacy-modal__body {
+    overflow-y: auto;
+    padding: 24px 26px;
+    font-size: 12px;
+    line-height: 1.65;
+  }
+  .privacy-modal__body h3 { margin: 0 0 7px; color: #181818; font-size: 14px; }
+  .privacy-modal__body p { margin: 0 0 16px; }
+  .privacy-modal__footer { justify-content: flex-end; border-top: 1px solid #d7dde2; }
+  .privacy-modal__agree {
+    padding: 10px 24px;
+    border: 0;
+    border-radius: 20px;
+    color: #fff;
+    background: #4B70E2;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
   
   .title {
     font-size: 34px;
@@ -303,5 +532,32 @@
 
     .button {
       margin-top: 28px;
+    }
+
+    .terms-modal {
+      padding: 12px;
+    }
+
+    .terms-modal__header,
+    .terms-modal__footer {
+      padding: 18px;
+    }
+
+    .terms-modal__body {
+      padding: 18px;
+    }
+  }
+
+    .privacy-modal {
+      padding: 12px;
+    }
+
+    .privacy-modal__header,
+    .privacy-modal__footer {
+      padding: 18px;
+    }
+
+    .privacy-modal__body {
+      padding: 18px;
     }
   }

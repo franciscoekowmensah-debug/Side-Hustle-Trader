@@ -348,9 +348,17 @@ app.post('/api/withdraw', (req, res) => {
         return res.status(400).json({ error: 'Enter a valid amount and crypto wallet address.' });
     }
     
-    db.get(`SELECT balance FROM users WHERE id = ?`, [req.session.userId], (err, user) => {
+    db.get(`SELECT balance, earnings FROM users WHERE id = ?`, [req.session.userId], (err, user) => {
         if (err || !user) {
             return res.status(500).json({ error: 'Failed to retrieve user.' });
+        }
+
+        if (Number(user.earnings) < 25) {
+            return res.status(400).json({ error: 'Earn $25.00 in yield to unlock withdrawals.' });
+        }
+
+        if (withdrawAmount > Number(user.balance)) {
+            return res.status(400).json({ error: 'Withdrawal amount exceeds your available balance.' });
         }
         
         db.run(`INSERT INTO withdrawals (user_id, amount, wallet_address, status) VALUES (?, ?, ?, 'pending')`,

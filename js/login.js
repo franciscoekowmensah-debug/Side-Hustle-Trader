@@ -54,11 +54,17 @@ let mainF = (e) => {
     if (signupForm) {
         signupForm.addEventListener('submit', (event) => {
             event.preventDefault();
+            const termsCheckbox = document.getElementById('signup-terms');
             const name = document.getElementById('signup-name').value;
             const email = document.getElementById('signup-email').value;
             const password = document.getElementById('signup-password').value;
             const confirmPassword = document.getElementById('signup-confirm-password').value;
             const referrerId = sessionStorage.getItem('referrerId');
+
+            if (!termsCheckbox.checked) {
+                showToast('Please agree to the Terms and Conditions.', 'error');
+                return;
+            }
 
             if (password !== confirmPassword) {
                 showToast('Passwords do not match.', 'error');
@@ -87,6 +93,47 @@ let mainF = (e) => {
             });
         });
     }
+// Terms and Conditions Modal
+    const termsModal = document.getElementById('terms-modal');
+    const termsLink = document.getElementById('terms-link');
+    const closeTermsModal = () => {
+        termsModal.classList.remove('is-open');
+        termsModal.setAttribute('aria-hidden', 'true');
+    };
+
+    termsLink.addEventListener('click', () => {
+        termsModal.classList.add('is-open');
+        termsModal.setAttribute('aria-hidden', 'false');
+    });
+    document.getElementById('terms-modal-close').addEventListener('click', closeTermsModal);
+    document.getElementById('terms-modal-agree').addEventListener('click', closeTermsModal);
+    termsModal.addEventListener('click', (event) => {
+        if (event.target === termsModal) closeTermsModal();
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && termsModal.classList.contains('is-open')) closeTermsModal();
+    });
+
+// Privacy Policy Modal
+    const privacyModal = document.getElementById('privacy-modal');
+    const privacyLink = document.getElementById('privacy-link');
+    const closePrivacyModal = () => {
+        privacyModal.classList.remove('is-open');
+        privacyModal.setAttribute('aria-hidden', 'true');
+    };
+
+    privacyLink.addEventListener('click', () => {
+        privacyModal.classList.add('is-open');
+        privacyModal.setAttribute('aria-hidden', 'false');
+    });
+    document.getElementById('privacy-modal-close').addEventListener('click', closePrivacyModal);
+    document.getElementById('privacy-modal-agree').addEventListener('click', closePrivacyModal);
+    privacyModal.addEventListener('click', (event) => {
+        if (event.target === privacyModal) closePrivacyModal();
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && privacyModal.classList.contains('is-open')) closePrivacyModal();
+    });
 
     // Sign In Form Submission
     const signinForm = document.getElementById('b-form');
