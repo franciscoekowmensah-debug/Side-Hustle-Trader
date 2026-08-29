@@ -201,10 +201,19 @@ function renderWithdrawalHistory(withdrawals) {
     }
 
     listDiv.innerHTML = `<div class="list-group">${withdrawals.map(withdrawal => `
-        <div class="list-group-item d-flex justify-content-between align-items-center gap-3">
-            <div><strong>$${Number(withdrawal.amount).toFixed(2)}</strong><br><small class="text-muted">${new Date(withdrawal.date_created).toLocaleDateString()} | ${withdrawal.wallet_address || 'Wallet unavailable'}</small></div>
-            <span class="badge ${withdrawal.status === 'completed' ? 'bg-success' : withdrawal.status === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}">${withdrawal.status.toUpperCase()}</span>
-        </div>`).join('')}</div>`;
+    <div class="list-group-item d-flex justify-content-between align-items-center gap-2">
+        <div class="text-truncate min-vw-0 w-100 me-2">
+            <strong>$${Number(withdrawal.amount).toFixed(2)}</strong><br>
+            <small class="text-muted d-block text-truncate">
+                ${new Date(withdrawal.date_created).toLocaleDateString()} | 
+                <span class="text-break">${withdrawal.wallet_address || 'Wallet unavailable'}</span>
+            </small>
+        </div>
+        <span class="badge flex-shrink-0 ${withdrawal.status === 'completed' ? 'bg-success' : withdrawal.status === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}">
+            ${withdrawal.status.toUpperCase()}
+        </span>
+    </div>`).join('')}</div>`;
+
 }
 
 function populateWithdrawalMethods(methods) {

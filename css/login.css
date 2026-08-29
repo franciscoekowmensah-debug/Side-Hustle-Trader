@@ -54,7 +54,8 @@
   }
   .form__icon {
     object-fit: contain;
-    width: 30px;
+    width: 50px;
+    height: 50px;
     margin: 0 5px;
     opacity: 0.5;
     transition: 0.15s;
@@ -211,7 +212,7 @@
     cursor: pointer;
   }
 
-  /Privacy Policy */
+  /*Privacy Policy */
   .privacy-consent {
     display: flex;
     align-items: flex-start;
@@ -560,4 +561,3 @@
     .privacy-modal__body {
       padding: 18px;
     }
-  }

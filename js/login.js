@@ -16,9 +16,11 @@ bContainer.classList.add("is-txl", "is-z200");
 
 document.querySelectorAll('.form__icons').forEach(iconGroup => {
     iconGroup.innerHTML = `
-        <a class="form__icon" href="https://www.facebook.com" aria-label="Facebook"><i class="fab fa-facebook-f"></i></a>
-        <a class="form__icon" href="https://www.linkedin.com" aria-label="LinkedIn"><i class="fab fa-linkedin-in"></i></a>
-        <a class="form__icon" href="https://twitter.com" aria-label="Twitter"><i class="fab fa-twitter"></i></a>`;
+            <a class="form__icon" href="https://t.me/+EnMud8XFaCQ3ZGI0" aria-label="Telegram"><i class="fab fa-telegram"></i></a>`;
+
+        // <a class="form__icon" href="https://www.facebook.com" aria-label="Facebook"><i class="fab fa-facebook-f"></i></a>
+        // <a class="form__icon" href="https://www.linkedin.com" aria-label="LinkedIn"><i class="fab fa-linkedin-in"></i></a>
+        // <a class="form__icon" href="https://twitter.com" aria-label="Twitter"><i class="fab fa-twitter"></i></a>
 });
 
 let changeForm = (e) => {

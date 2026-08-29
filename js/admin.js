@@ -63,7 +63,128 @@ function loadDashboardData() {
     loadUsers();
     loadDeposits();
     loadWithdrawals();
+    loadSupportMessages();
 }
+
+function loadSupportMessages() {
+    const tableBody = document.getElementById('support-messages-table-body');
+    if (!tableBody) return;
+
+    fetch('/api/admin/support')
+        .then(res => res.json())
+        .then(data => {
+            if (!data.success) {
+                tableBody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Failed to load support messages: ${data.error}</td></tr>`;
+                return;
+            }
+
+            const messages = data.messages || [];
+            const newMessages = messages.filter(msg => msg.status === 'new').length;
+            document.getElementById('stat-new-support-messages').innerText = newMessages;
+            
+            if (messages.length === 0) {
+                tableBody.innerHTML = '<tr><td colspan="8" class="text-center">No support messages yet.</td></tr>';
+                const detail = document.getElementById('support-message-detail');
+                if (detail) detail.innerHTML = '<p class="text-muted mb-0">No message selected yet.</p>';
+                return;
+            }
+
+            tableBody.innerHTML = messages.map(message => {
+                const statusClass = message.status === 'replied' ? 'bg-success' : 'bg-warning text-dark';
+                return `
+                    <tr>
+                        <td>#${message.id}</td>
+                        <td>${message.sender_name}</td>
+                        <td>${message.sender_email}</td>
+                        <td><span class="badge bg-secondary text-capitalize">${message.category || 'enquiry'}</span></td>
+                        <td>${(message.subject || 'General enquiry').slice(0, 28)}${((message.subject || 'General enquiry').length > 28 ? '...' : '')}</td>
+                        <td>${new Date(message.created_at).toLocaleString()}</td>
+                        <td><span class="badge ${statusClass}">${message.status || 'new'}</span></td>
+                        <td class="text-end"><button class="btn btn-sm btn-primary" onclick="viewSupportMessage(${message.id})">Reply</button></td>
+                    </tr>
+                `;
+            }).join('');
+        })
+        .catch(err => {
+            console.error(err);
+            tableBody.innerHTML = '<tr><td colspan="8" class="text-center text-danger">Error retrieving support messages.</td></tr>';
+        });
+}
+
+function viewSupportMessage(messageId) {
+    fetch('/api/admin/support')
+        .then(res => res.json())
+        .then(data => {
+            if (!data.success || !data.messages) return;
+            const message = data.messages.find(entry => Number(entry.id) === Number(messageId));
+            if (!message) return;
+
+            const detail = document.getElementById('support-message-detail');
+            if (!detail) return;
+
+            const existingReply = message.reply ? `
+                <div class="alert alert-light border mt-3">
+                    <h6 class="fw-bold mb-2">Existing Admin Reply</h6>
+                    <p class="mb-0">${message.reply}</p>
+                </div>
+            ` : '';
+
+            detail.innerHTML = `
+                <div class="mb-3">
+                    <small class="text-uppercase text-muted">${message.category || 'enquiry'}</small>
+                    <h6 class="fw-bold mt-1 mb-0">${message.subject || 'General enquiry'}</h6>
+                </div>
+                <div class="mb-3 small text-muted">
+                    <div><strong>From:</strong> ${message.sender_name} (${message.sender_email})</div>
+                    <div><strong>Submitted:</strong> ${new Date(message.created_at).toLocaleString()}</div>
+                    <div><strong>Status:</strong> ${message.status || 'new'}</div>
+                </div>
+                <div class="border rounded p-3 bg-light mb-3">
+                    <p class="mb-0">${message.message}</p>
+                </div>
+                ${existingReply}
+                <label for="support-reply-${message.id}" class="form-label fw-bold">Send reply</label>
+                <textarea id="support-reply-${message.id}" class="form-control" rows="5" placeholder="Write a reply back to this user..."></textarea>
+                <button class="btn btn-primary mt-3 w-100" onclick="sendSupportReply(${message.id})">Send Reply</button>
+            `;
+        })
+        .catch(err => console.error(err));
+}
+
+function sendSupportReply(messageId) {
+    const textarea = document.getElementById(`support-reply-${messageId}`);
+    if (!textarea) return;
+
+    const reply = textarea.value.trim();
+    if (!reply) {
+        showToast('Reply message cannot be empty.', 'warning');
+        return;
+    }
+
+    fetch(`/api/admin/support/${messageId}/reply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reply })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (!data.success) {
+            showToast(data.error || 'Failed to send reply.', 'error');
+            return;
+        }
+
+        showToast('Reply sent successfully.', 'success');
+        loadSupportMessages();
+        viewSupportMessage(messageId);
+    })
+    .catch(err => {
+        console.error(err);
+        showToast('Error sending reply.', 'error');
+    });
+}
+
+window.viewSupportMessage = viewSupportMessage;
+window.sendSupportReply = sendSupportReply;
 
 function loadWithdrawals() {
     const pendingTableBody = document.getElementById('pending-withdrawals-table-body');

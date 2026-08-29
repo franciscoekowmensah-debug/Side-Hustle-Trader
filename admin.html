@@ -4,6 +4,7 @@
     <head>
         <meta charset="utf-8">
         <title>Side Hustle Trader - Admin Dashboard</title>
+        <link rel="icon" type="image/png" href="/img/icon.png">
         <meta content="width=device-width, initial-scale=1.0" name="viewport">
         <meta content="" name="keywords">
         <meta content="" name="description">
@@ -159,21 +160,37 @@
                         </div>
                     </div>
                 </div>
+                <div class="col-md-4">
+                    <div class="bg-light rounded p-4 stat-card border-start border-danger border-5 shadow-sm">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div>
+                                <h6 class="text-muted text-uppercase mb-2">New Support Messages</h6>
+                                <h2 class="display-6 mb-0 fw-bold" id="stat-new-support-messages">0</h2>
+                            </div>
+                            <div class="bg-danger text-white rounded p-3">
+                                <i class="fa fa-envelope fa-2x"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- Tabs Navigation -->
-            <ul class="nav nav-pills mb-4 justify-content-center" id="adminTab" role="tablist">
+            <ul class="nav nav-pills mb-4 justify-content-center flex-wrap" id="adminTab" role="tablist">
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link active px-4 py-2 me-2" id="users-tab" data-bs-toggle="tab" data-bs-target="#users-pane" type="button" role="tab" aria-controls="users-pane" aria-selected="true"><i class="fa fa-users me-2"></i>User Accounts</button>
+                    <button class="nav-link active px-4 py-2 me-2 mb-2" id="users-tab" data-bs-toggle="tab" data-bs-target="#users-pane" type="button" role="tab" aria-controls="users-pane" aria-selected="true"><i class="fa fa-users me-2"></i>User Accounts</button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link px-4 py-2 me-2" id="deposits-tab" data-bs-toggle="tab" data-bs-target="#deposits-pane" type="button" role="tab" aria-controls="deposits-pane" aria-selected="false"><i class="fa fa-wallet me-2"></i>Deposit Approvals</button>
+                    <button class="nav-link px-4 py-2 me-2 mb-2" id="deposits-tab" data-bs-toggle="tab" data-bs-target="#deposits-pane" type="button" role="tab" aria-controls="deposits-pane" aria-selected="false"><i class="fa fa-wallet me-2"></i>Deposit Approvals</button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link px-4 py-2 me-2" id="withdrawals-tab" data-bs-toggle="tab" data-bs-target="#withdrawals-pane" type="button" role="tab" aria-controls="withdrawals-pane" aria-selected="false"><i class="fa fa-money-bill-wave me-2"></i>Withdrawal Approvals</button>
+                    <button class="nav-link px-4 py-2 me-2 mb-2" id="withdrawals-tab" data-bs-toggle="tab" data-bs-target="#withdrawals-pane" type="button" role="tab" aria-controls="withdrawals-pane" aria-selected="false"><i class="fa fa-money-bill-wave me-2"></i>Withdrawal Approvals</button>
                 </li>
                 <li class="nav-item" role="presentation">
-                    <button class="nav-link px-4 py-2" id="security-tab" data-bs-toggle="tab" data-bs-target="#security-pane" type="button" role="tab" aria-controls="security-pane" aria-selected="false"><i class="fa fa-shield-alt me-2"></i>Security</button>
+                    <button class="nav-link px-4 py-2 me-2 mb-2" id="support-tab" data-bs-toggle="tab" data-bs-target="#support-pane" type="button" role="tab" aria-controls="support-pane" aria-selected="false"><i class="fa fa-envelope me-2"></i>Support Messages</button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link px-4 py-2 mb-2" id="security-tab" data-bs-toggle="tab" data-bs-target="#security-pane" type="button" role="tab" aria-controls="security-pane" aria-selected="false"><i class="fa fa-shield-alt me-2"></i>Security</button>
                 </li>
             </ul>
 
@@ -271,6 +288,49 @@
                 </div>
 
                 <!-- Security Tab Pane -->
+                <div class="tab-pane fade" id="support-pane" role="tabpanel" aria-labelledby="support-tab" tabindex="0">
+                    <div class="row g-4">
+                        <div class="col-lg-7">
+                            <div class="card border-0 shadow-sm">
+                                <div class="card-header bg-primary text-white py-3">
+                                    <h5 class="mb-0 text-white"><i class="fa fa-envelope me-2"></i>Support Inbox</h5>
+                                </div>
+                                <div class="card-body p-0">
+                                    <div class="table-responsive">
+                                        <table class="table table-hover table-striped mb-0 align-middle">
+                                            <thead class="table-dark">
+                                                <tr>
+                                                    <th>ID</th>
+                                                    <th>Sender</th>
+                                                    <th>Email</th>
+                                                    <th>Type</th>
+                                                    <th>Subject</th>
+                                                    <th>Date</th>
+                                                    <th>Status</th>
+                                                    <th class="text-end">Action</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody id="support-messages-table-body">
+                                                <tr><td colspan="8" class="text-center py-4">Loading support messages...</td></tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-5">
+                            <div class="card border-0 shadow-sm h-100">
+                                <div class="card-header bg-dark text-white py-3">
+                                    <h5 class="mb-0 text-white"><i class="fa fa-reply me-2"></i>Reply to User</h5>
+                                </div>
+                                <div class="card-body p-4" id="support-message-detail">
+                                    <p class="text-muted mb-0">Select a message from the inbox to respond.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="tab-pane fade" id="security-pane" role="tabpanel" aria-labelledby="security-tab" tabindex="0">
                     <div class="row justify-content-center">
                         <div class="col-md-6">

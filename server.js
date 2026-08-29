@@ -228,6 +228,99 @@ function createNotification(userId, type, title, message, callback) {
         [userId, type, title, message], callback);
 }
 
+// Admin Middleware
+const isAdmin = (req, res, next) => {
+    if (!req.session.userId) {
+        return res.status(401).json({ error: 'Unauthorized.' });
+    }
+    db.get(`SELECT is_admin FROM users WHERE id = ?`, [req.session.userId], (err, user) => {
+        if (err || !user || !user.is_admin) {
+            return res.status(403).json({ error: 'Forbidden. Admin access required.' });
+        }
+        next();
+    });
+};
+
+// Support message submission
+app.post('/api/support/messages', (req, res) => {
+    const { name, email, subject, category, message } = req.body;
+    const senderName = typeof name === 'string' ? name.trim() : '';
+    const senderEmail = typeof email === 'string' ? email.trim() : '';
+    const messageBody = typeof message === 'string' ? message.trim() : '';
+    const ticketSubject = typeof subject === 'string' ? subject.trim() : 'General enquiry';
+    const ticketCategory = ['enquiry', 'complaint', 'technical', 'payment', 'general'].includes(category) ? category : 'enquiry';
+
+    if (!senderName || !senderEmail || !messageBody) {
+        return res.status(400).json({ error: 'Name, email, and a message are required.' });
+    }
+
+    const userId = req.session && req.session.userId ? req.session.userId : null;
+
+    db.run(`INSERT INTO support_messages (user_id, sender_name, sender_email, subject, category, message, status)
+            VALUES (?, ?, ?, ?, ?, ?, 'new')`,
+        [userId, senderName, senderEmail, ticketSubject, ticketCategory, messageBody],
+        function(err) {
+            if (err) {
+                return res.status(500).json({ error: 'Failed to send support message.' });
+            }
+
+            res.json({ success: true, message: 'Your message has been sent successfully.' });
+        }
+    );
+});
+
+// Admin support messages
+app.get('/api/admin/support', isAdmin, (req, res) => {
+    const sql = `
+        SELECT support_messages.*, users.name as user_name, users.email as user_email
+        FROM support_messages
+        LEFT JOIN users ON support_messages.user_id = users.id
+        ORDER BY support_messages.created_at DESC
+    `;
+
+    db.all(sql, (err, messages) => {
+        if (err) {
+            return res.status(500).json({ error: 'Failed to retrieve support messages.' });
+        }
+        res.json({ success: true, messages: messages || [] });
+    });
+});
+
+app.post('/api/admin/support/:id/reply', isAdmin, (req, res) => {
+    const supportId = Number(req.params.id);
+    const reply = typeof req.body.reply === 'string' ? req.body.reply.trim() : '';
+
+    if (!supportId || !reply) {
+        return res.status(400).json({ error: 'A reply message is required.' });
+    }
+
+    db.get(`SELECT * FROM support_messages WHERE id = ?`, [supportId], (err, message) => {
+        if (err || !message) {
+            return res.status(404).json({ error: 'Support message not found.' });
+        }
+
+        db.run(`UPDATE support_messages
+                SET reply = ?, status = 'replied', updated_at = CURRENT_TIMESTAMP, replied_at = CURRENT_TIMESTAMP
+                WHERE id = ?`, [reply, supportId], function(updateErr) {
+            if (updateErr) {
+                return res.status(500).json({ error: 'Failed to send admin reply.' });
+            }
+
+            if (message.user_id) {
+                createNotification(
+                    message.user_id,
+                    'support_reply',
+                    'Support update',
+                    `Admin replied to your ${message.category || 'support'} message: ${reply}`,
+                    () => {}
+                );
+            }
+
+            res.json({ success: true, message: 'Reply sent successfully.' });
+        });
+    });
+});
+
 // Update Profile
 app.post('/api/profile/update', (req, res) => {
     if (!req.session.userId) {
@@ -500,19 +593,6 @@ app.delete('/api/profile/account', (req, res) => {
         });
     });
 });
-
-// Admin Middleware
-const isAdmin = (req, res, next) => {
-    if (!req.session.userId) {
-        return res.status(401).json({ error: 'Unauthorized.' });
-    }
-    db.get(`SELECT is_admin FROM users WHERE id = ?`, [req.session.userId], (err, user) => {
-        if (err || !user || !user.is_admin) {
-            return res.status(403).json({ error: 'Forbidden. Admin access required.' });
-        }
-        next();
-    });
-};
 
 // Admin check for frontend
 app.get('/api/admin/check', isAdmin, (req, res) => {

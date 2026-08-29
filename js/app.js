@@ -1,5 +1,8 @@
 // Common client-side script for Side Hustle Trader
 document.addEventListener('DOMContentLoaded', () => {
+    addSupportModal();
+    addContactMenu();
+
     // Check if we are on a login/landing page, if so we don't force auth
     const path = window.location.pathname;
     const isPublicPage = path.endsWith('login.html') || path.endsWith('index.html') || path.endsWith('about.html') || path.endsWith('contact.html') || path.endsWith('service.html') || path.endsWith('team.html') || path.endsWith('testimonial.html') || path === '/' || path === '';
@@ -25,6 +28,162 @@ document.addEventListener('DOMContentLoaded', () => {
             console.log('Session status: Guest');
         });
 });
+
+function addSupportModal() {
+    if (document.getElementById('supportModal')) return;
+
+    const modal = document.createElement('div');
+    modal.id = 'supportModal';
+    modal.className = 'modal fade';
+    modal.tabIndex = '-1';
+    modal.setAttribute('aria-hidden', 'true');
+    modal.innerHTML = `
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title text-white"><i class="fas fa-envelope me-2"></i>Enquiries & Complaints</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <form id="support-message-form">
+                    <div class="modal-body">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="support-name" class="form-label">Your Name</label>
+                                <input type="text" class="form-control" id="support-name" name="name" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="support-email" class="form-label">Email</label>
+                                <input type="email" class="form-control" id="support-email" name="email" required>
+                            </div>
+                            <div class="col-md-6">
+                                <label for="support-subject" class="form-label">Subject</label>
+                                <input type="text" class="form-control" id="support-subject" name="subject" placeholder="Optional subject">
+                            </div>
+                            <div class="col-md-6">
+                                <label for="support-category" class="form-label">Type</label>
+                                <select class="form-select" id="support-category" name="category">
+                                    <option value="enquiry">Enquiry</option>
+                                    <option value="complaint">Complaint</option>
+                                    <option value="technical">Technical Issue</option>
+                                    <option value="payment">Payment Question</option>
+                                    <option value="general">General</option>
+                                </select>
+                            </div>
+                            <div class="col-12">
+                                <label for="support-message" class="form-label">Message</label>
+                                <textarea class="form-control" id="support-message" name="message" rows="6" required placeholder="Tell us what you need help with or what you want to report."></textarea>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button type="submit" class="btn btn-primary">Send Message</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(modal);
+
+    // Fill in user data when modal is shown
+    const modalElement = document.getElementById('supportModal');
+    if (modalElement) {
+        modalElement.addEventListener('show.bs.modal', () => {
+            if (window.currentUser) {
+                const nameField = document.getElementById('support-name');
+                const emailField = document.getElementById('support-email');
+                if (nameField && emailField) {
+                    nameField.value = window.currentUser.name || '';
+                    emailField.value = window.currentUser.email || '';
+                }
+            }
+        });
+    }
+
+    const form = document.getElementById('support-message-form');
+    if (form) {
+        form.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const formData = new FormData(form);
+            const payload = {
+                name: formData.get('name')?.toString().trim(),
+                email: formData.get('email')?.toString().trim(),
+                subject: formData.get('subject')?.toString().trim() || 'General enquiry',
+                category: formData.get('category')?.toString() || 'enquiry',
+                message: formData.get('message')?.toString().trim()
+            };
+
+            if (!payload.name || !payload.email || !payload.message) {
+                if (window.showToast) {
+                    showToast('Please complete all required fields.', 'warning');
+                } else {
+                    alert('Please complete all required fields.');
+                }
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/support/messages', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(data.error || 'Unable to send message.');
+                }
+
+                form.reset();
+                const modalElement = document.getElementById('supportModal');
+                if (modalElement) {
+                    const bootstrapModal = bootstrap.Modal.getInstance(modalElement) || new bootstrap.Modal(modalElement);
+                    bootstrapModal.hide();
+                }
+
+                if (window.showToast) {
+                    showToast('Your message was sent successfully. Our team will get back to you soon.', 'success');
+                } else {
+                    alert('Your message was sent successfully. Our team will get back to you soon.');
+                }
+            } catch (error) {
+                if (window.showToast) {
+                    showToast(error.message || 'Unable to send message.', 'error');
+                } else {
+                    alert(error.message || 'Unable to send message.');
+                }
+            }
+        });
+    }
+}
+
+function addContactMenu() {
+    const navMenu = document.querySelector('.navbar-nav');
+    if (!navMenu || document.getElementById('contact-nav-item')) return;
+
+    const item = document.createElement('div');
+    item.className = 'nav-item dropdown';
+    item.id = 'contact-nav-item';
+    item.innerHTML = `
+        <a href="#" class="nav-link dropdown-toggle" data-bs-toggle="dropdown">Contact</a>
+        <div class="dropdown-menu m-0 p-3" style="min-width: 340px;">
+            <div class="d-flex align-items-center mb-3">
+                <span class="btn btn-primary btn-md-square rounded-circle me-2"><i class="fab fa-telegram-plane"></i></span>
+                <div>
+                    <div class="fw-bold">Join our Telegram channel</div>
+                    <small class="text-muted">for updates and discussion</small>
+                </div>
+            </div>
+            <a class="btn btn-primary w-100 mb-3" href="https://t.me/sidehustletrader" target="_blank" rel="noopener noreferrer">
+                <i class="fab fa-telegram-plane me-2"></i>Join Telegram
+            </a>
+            <button class="btn btn-outline-primary w-100" type="button" data-bs-toggle="modal" data-bs-target="#supportModal">
+                <i class="fas fa-envelope me-2"></i>Send enquiry / complaint
+            </button>
+        </div>
+    `;
+    navMenu.appendChild(item);
+}
 
 function updateCommonUI(user) {
     // Replace "User" or "Log In" navbar text with User's Nickname or Name

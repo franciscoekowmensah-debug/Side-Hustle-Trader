@@ -97,6 +97,23 @@ function createTables() {
             date_created DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
         )`);
+
+        // Support Messages Table
+        db.run(`CREATE TABLE IF NOT EXISTS support_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER,
+            sender_name TEXT NOT NULL,
+            sender_email TEXT NOT NULL,
+            subject TEXT,
+            category TEXT NOT NULL DEFAULT 'enquiry',
+            message TEXT NOT NULL,
+            reply TEXT,
+            status TEXT NOT NULL DEFAULT 'new',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            replied_at DATETIME,
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
+        )`);
         
         console.log('Database tables verified/created successfully.');
 
@@ -138,6 +155,30 @@ function createTables() {
                 if (!info.some(col => col.name === 'rejection_reason')) {
                     db.run(`ALTER TABLE withdrawals ADD COLUMN rejection_reason TEXT`);
                 }
+            }
+        });
+
+        db.all("PRAGMA table_info(support_messages)", (err, info) => {
+            if (!err && info) {
+                const needed = {
+                    user_id: 'INTEGER',
+                    sender_name: 'TEXT',
+                    sender_email: 'TEXT',
+                    subject: 'TEXT',
+                    category: 'TEXT',
+                    message: 'TEXT',
+                    reply: 'TEXT',
+                    status: 'TEXT',
+                    created_at: 'DATETIME',
+                    updated_at: 'DATETIME',
+                    replied_at: 'DATETIME'
+                };
+
+                Object.entries(needed).forEach(([column, type]) => {
+                    if (!info.some(col => col.name === column)) {
+                        db.run(`ALTER TABLE support_messages ADD COLUMN ${column} ${type}`);
+                    }
+                });
             }
         });
 
