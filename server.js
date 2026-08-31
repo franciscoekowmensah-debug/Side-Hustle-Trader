@@ -311,7 +311,7 @@ app.post('/api/admin/support/:id/reply', isAdmin, (req, res) => {
                     message.user_id,
                     'support_reply',
                     'Support update',
-                    `Admin replied to your ${message.category || 'support'} message: ${reply}`,
+                    `An admin replied to your ${message.category || 'support'} message: ${reply}`,
                     () => {}
                 );
             }

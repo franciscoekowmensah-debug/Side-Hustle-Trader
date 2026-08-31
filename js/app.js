@@ -242,13 +242,15 @@ function addNotificationsButton(accountNav) {
     item.id = 'notifications-nav-item';
     item.className = 'dropdown ms-2 notifications-nav-item';
     item.innerHTML = `
-        <button class="btn btn-primary btn-md-square position-relative" type="button" id="notifications-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+        <button class="btn btn-info btn-md-square position-relative rounded-circle text-white" type="button" id="notifications-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications" style="width: 42px; height: 42px; padding: 0;">
             <i class="fas fa-bell"></i>
             <span id="notifications-count" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none">0</span>
         </button>
-        <div id="notifications-menu" class="dropdown-menu dropdown-menu-end p-0" aria-labelledby="notifications-toggle">
-            <div class="px-3 py-2 border-bottom fw-bold">Notifications</div>
-            <div id="notifications-list" class="p-2"><span class="text-muted">Loading notifications...</span></div>
+        <div id="notifications-menu" class="dropdown-menu dropdown-menu-end shadow border-0" aria-labelledby="notifications-toggle">
+            <div class="px-3 py-2 border-bottom fw-bold text-secondary">Notifications</div>
+            <div id="notifications-list" class="overflow-auto" style="max-height: 350px;">
+                <span class="text-muted d-block p-3 text-center">Loading notifications...</span>
+            </div>
         </div>
     `;
     accountNav.insertBefore(item, accountNav.firstChild);
@@ -282,17 +284,33 @@ function loadNotifications() {
             data.notifications.forEach(notification => {
                 const entry = document.createElement('button');
                 entry.type = 'button';
-                entry.className = `dropdown-item text-wrap py-2 ${notification.is_read ? '' : 'bg-light'}`;
+                
+                // --- NEW: Sift for titles to assign matching layout classes ---
+                const lowerTitle = notification.title.toLowerCase();
+                let statusClass = 'status-default';
+                
+                if (lowerTitle.includes('rejected')) {
+                    statusClass = 'status-rejected';
+                } else if (lowerTitle.includes('approved') || lowerTitle.includes('success')) {
+                    statusClass = 'status-approved';
+                } else if (lowerTitle.includes('support') || lowerTitle.includes('update')) {
+                    statusClass = 'status-support';
+                }
+
+                // Updated classes: added 'notification-item' and our context colors
+                entry.className = `dropdown-item text-wrap notification-item ${statusClass} ${notification.is_read ? '' : 'unread-highlight'}`;
                 entry.addEventListener('click', () => markNotificationRead(notification.id));
 
                 const title = document.createElement('strong');
-                title.className = 'd-block';
+                title.className = 'd-block text-dark'; // Clear text hierarchy
                 title.textContent = notification.title;
+                
                 const message = document.createElement('span');
-                message.className = 'd-block small text-muted';
+                message.className = 'd-block small text-muted mt-1';
                 message.textContent = notification.message;
+                
                 const date = document.createElement('small');
-                date.className = 'd-block text-muted mt-1';
+                date.className = 'd-block text-secondary mt-1';
                 date.textContent = new Date(notification.date_created).toLocaleString();
 
                 entry.append(title, message, date);
