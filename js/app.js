@@ -174,7 +174,7 @@ function addContactMenu() {
                     <small class="text-muted">for updates and discussion</small>
                 </div>
             </div>
-            <a class="btn btn-primary w-100 mb-3" href="https://t.me/sidehustletrader" target="_blank" rel="noopener noreferrer">
+            <a class="btn btn-primary w-100 mb-3" href="https://t.me/+EnMud8XFaCQ3ZGI0" target="_blank" rel="noopener noreferrer">
                 <i class="fab fa-telegram-plane me-2"></i>Join Telegram
             </a>
             <button class="btn btn-outline-primary w-100" type="button" data-bs-toggle="modal" data-bs-target="#supportModal">
