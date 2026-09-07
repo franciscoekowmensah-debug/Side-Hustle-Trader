@@ -6,6 +6,7 @@ const db = new sqlite3.Database(dbPath, (err) => {
     if (err) {
         console.error('Error opening database:', err.message);
     } else {
+        db.run('PRAGMA foreign_keys = ON');
         console.log('Connected to SQLite database.');
         createTables();
     }
@@ -208,17 +209,21 @@ function createTables() {
 function seedAdmin() {
     const bcrypt = require('bcryptjs');
     const crypto = require('crypto');
+    const bootstrapPassword = process.env.ADMIN_BOOTSTRAP_PASSWORD;
+
+    if (!bootstrapPassword) {
+        return;
+    }
+
     db.get(`SELECT * FROM users WHERE email = ? OR name = ?`, ['admin', 'admin'], (err, row) => {
         if (!err && !row) {
-            bcrypt.hash('admin', 10, (err, hashedPassword) => {
+            bcrypt.hash(bootstrapPassword, 10, (err, hashedPassword) => {
                 if (!err) {
                     const adminId = crypto.randomBytes(4).toString('hex');
                     db.run(`INSERT INTO users (id, name, email, password, is_admin) VALUES (?, ?, ?, ?, 1)`,
                         [adminId, 'Admin', 'admin', hashedPassword], (err) => {
                             if (err) {
                                 console.error('Failed to seed admin user:', err.message);
-                            } else {
-                                console.log('Successfully seeded admin user: admin / admin');
                             }
                         }
                     );

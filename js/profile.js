@@ -1,3 +1,12 @@
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     loadProfileDetails();
     setupPaymentTypeToggle();
@@ -240,13 +249,13 @@ function renderPaymentMethods(methods) {
 
     let html = '<div class="list-group">';
     cryptoMethods.forEach(method => {
-        const typeLabel = `Crypto wallet (${method.provider})`;
-        const detailsStr = `${method.account_name}: ${method.account_number}`;
+        const typeLabel = `Crypto wallet (${escapeHtml(method.provider)})`;
+        const detailsStr = `${escapeHtml(method.account_name)}: ${escapeHtml(method.account_number)}`;
         
         html += `
             <div class="list-group-item d-flex justify-content-between align-items-center">
                 <div>
-                    <strong>${typeLabel}</strong><br>
+                                <strong>${typeLabel}</strong><br>
                     <span class="text-muted">${detailsStr}</span>
                 </div>
                 <button class="btn btn-sm btn-outline-danger rounded-pill" onclick="deletePaymentMethod(${method.id})">
@@ -296,8 +305,8 @@ function renderInvestments(investments) {
         html += `
             <li class="list-group-item d-flex justify-content-between align-items-center">
                 <div>
-                    <strong>${inv.plan_name} Plan</strong><br>
-                    <span class="text-muted">Invested: $${inv.amount} | Yield Return: $${inv.daily_return}/daily</span>
+                    <strong>${escapeHtml(inv.plan_name)} Plan</strong><br>
+                    <span class="text-muted">Invested: $${Number(inv.amount).toFixed(2)} | Yield Return: $${Number(inv.daily_return).toFixed(2)}/daily</span>
                 </div>
                 <span class="badge bg-success rounded-pill">Active (${dateStr})</span>
             </li>
@@ -322,10 +331,10 @@ function renderWithdrawals(withdrawals) {
         html += `
             <li class="list-group-item d-flex justify-content-between align-items-center">
                 <div>
-                    <strong>Withdrew $${w.amount}</strong><br>
-                    <span class="text-muted">Requested on ${dateStr} | Wallet: ${w.wallet_address || 'Not provided'}</span>
+                    <strong>Withdrew $${Number(w.amount).toFixed(2)}</strong><br>
+                    <span class="text-muted">Requested on ${dateStr} | Wallet: ${escapeHtml(w.wallet_address || 'Not provided')}</span>
                 </div>
-                <span class="badge bg-info rounded-pill">${w.status.toUpperCase()}</span>
+                <span class="badge bg-info rounded-pill">${escapeHtml(String(w.status || 'pending').toUpperCase())}</span>
             </li>
         `;
     });

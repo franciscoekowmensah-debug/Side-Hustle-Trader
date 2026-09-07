@@ -1,3 +1,12 @@
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     loadDashboardDetails();
 
@@ -209,8 +218,8 @@ function renderWithdrawalHistory(withdrawals) {
                 <span class="text-break">${withdrawal.wallet_address || 'Wallet unavailable'}</span>
             </small>
         </div>
-        <span class="badge flex-shrink-0 ${withdrawal.status === 'completed' ? 'bg-success' : withdrawal.status === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}">
-            ${withdrawal.status.toUpperCase()}
+            <span class="badge flex-shrink-0 ${withdrawal.status === 'completed' ? 'bg-success' : withdrawal.status === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}">
+            ${escapeHtml(String(withdrawal.status || 'pending').toUpperCase())}
         </span>
     </div>`).join('')}</div>`;
 
@@ -254,8 +263,8 @@ function renderInvestments(investments) {
         html += `
             <li class="list-group-item d-flex justify-content-between align-items-center">
                 <div>
-                    <strong>${inv.plan_name} Plan</strong><br>
-                    <span class="text-muted">Invested: $${inv.amount} | Yield Return: $${inv.daily_return}/daily</span>
+                    <strong>${escapeHtml(inv.plan_name)} Plan</strong><br>
+                    <span class="text-muted">Invested: $${Number(inv.amount).toFixed(2)} | Yield Return: $${Number(inv.daily_return).toFixed(2)}/daily</span>
                 </div>
                 <span class="badge bg-success rounded-pill">Active (${dateStr})</span>
             </li>

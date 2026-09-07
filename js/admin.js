@@ -1,3 +1,12 @@
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     // Hide spinner once loaded
     const spinner = document.getElementById('spinner');
@@ -57,6 +66,11 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
     }
+
+    const clearSupportMessagesButton = document.getElementById('clear-support-messages-btn');
+    if (clearSupportMessagesButton) {
+        clearSupportMessagesButton.addEventListener('click', clearSupportMessages);
+    }
 });
 
 function loadDashboardData() {
@@ -74,7 +88,7 @@ function loadSupportMessages() {
         .then(res => res.json())
         .then(data => {
             if (!data.success) {
-                tableBody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Failed to load support messages: ${data.error}</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Failed to load support messages: ${escapeHtml(data.error)}</td></tr>`;
                 return;
             }
 
@@ -94,10 +108,10 @@ function loadSupportMessages() {
                 return `
                     <tr>
                         <td>#${message.id}</td>
-                        <td>${message.sender_name}</td>
-                        <td>${message.sender_email}</td>
-                        <td><span class="badge bg-secondary text-capitalize">${message.category || 'enquiry'}</span></td>
-                        <td>${(message.subject || 'General enquiry').slice(0, 28)}${((message.subject || 'General enquiry').length > 28 ? '...' : '')}</td>
+                        <td>${escapeHtml(message.sender_name)}</td>
+                        <td>${escapeHtml(message.sender_email)}</td>
+                        <td><span class="badge bg-secondary text-capitalize">${escapeHtml(message.category || 'enquiry')}</span></td>
+                        <td>${escapeHtml((message.subject || 'General enquiry').slice(0, 28))}${((message.subject || 'General enquiry').length > 28 ? '...' : '')}</td>
                         <td>${new Date(message.created_at).toLocaleString()}</td>
                         <td><span class="badge ${statusClass}">${message.status || 'new'}</span></td>
                         <td class="text-end"><button class="btn btn-sm btn-primary" onclick="viewSupportMessage(${message.id})">Reply</button></td>
@@ -109,6 +123,30 @@ function loadSupportMessages() {
             console.error(err);
             tableBody.innerHTML = '<tr><td colspan="8" class="text-center text-danger">Error retrieving support messages.</td></tr>';
         });
+}
+
+function clearSupportMessages() {
+    confirmDialog('Clear all complaints and support messages? This action cannot be undone.').then(confirmed => {
+        if (!confirmed) return;
+
+        fetch('/api/admin/support', { method: 'DELETE' })
+            .then(res => res.json())
+            .then(data => {
+                if (!data.success) {
+                    showToast(data.error || 'Failed to clear complaints.', 'error');
+                    return;
+                }
+
+                showToast(`${data.deleted || 0} complaint(s) cleared.`, 'success');
+                const detail = document.getElementById('support-message-detail');
+                if (detail) detail.innerHTML = '<p class="text-muted mb-0">No message selected yet.</p>';
+                loadSupportMessages();
+            })
+            .catch(err => {
+                console.error(err);
+                showToast('Error clearing complaints.', 'error');
+            });
+    });
 }
 
 function viewSupportMessage(messageId) {
@@ -125,27 +163,27 @@ function viewSupportMessage(messageId) {
             const existingReply = message.reply ? `
                 <div class="alert alert-light border mt-3">
                     <h6 class="fw-bold mb-2">Existing Admin Reply</h6>
-                    <p class="mb-0">${message.reply}</p>
+                    <p class="mb-0">${escapeHtml(message.reply)}</p>
                 </div>
             ` : '';
 
             detail.innerHTML = `
                 <div class="mb-3">
-                    <small class="text-uppercase text-muted">${message.category || 'enquiry'}</small>
-                    <h6 class="fw-bold mt-1 mb-0">${message.subject || 'General enquiry'}</h6>
+                    <small class="text-uppercase text-muted">${escapeHtml(message.category || 'enquiry')}</small>
+                    <h6 class="fw-bold mt-1 mb-0">${escapeHtml(message.subject || 'General enquiry')}</h6>
                 </div>
                 <div class="mb-3 small text-muted">
-                    <div><strong>From:</strong> ${message.sender_name} (${message.sender_email})</div>
+                    <div><strong>From:</strong> ${escapeHtml(message.sender_name)} (${escapeHtml(message.sender_email)})</div>
                     <div><strong>Submitted:</strong> ${new Date(message.created_at).toLocaleString()}</div>
-                    <div><strong>Status:</strong> ${message.status || 'new'}</div>
+                    <div><strong>Status:</strong> ${escapeHtml(message.status || 'new')}</div>
                 </div>
                 <div class="border rounded p-3 bg-light mb-3">
-                    <p class="mb-0">${message.message}</p>
+                    <p class="mb-0">${escapeHtml(message.message)}</p>
                 </div>
                 ${existingReply}
                 <label for="support-reply-${message.id}" class="form-label fw-bold">Send reply</label>
                 <textarea id="support-reply-${message.id}" class="form-control" rows="5" placeholder="Write a reply back to this user..."></textarea>
-                <button class="btn btn-primary mt-3 w-100" onclick="sendSupportReply(${message.id})">Send Reply</button>
+                <button class="btn btn-primary mt-3 w-100" onclick="sendSupportReply(${Number(message.id)})">Send Reply</button>
             `;
         })
         .catch(err => console.error(err));
@@ -185,6 +223,7 @@ function sendSupportReply(messageId) {
 
 window.viewSupportMessage = viewSupportMessage;
 window.sendSupportReply = sendSupportReply;
+window.clearSupportMessages = clearSupportMessages;
 
 function loadWithdrawals() {
     const pendingTableBody = document.getElementById('pending-withdrawals-table-body');
@@ -194,8 +233,8 @@ function loadWithdrawals() {
         .then(res => res.json())
         .then(data => {
             if (!data.success) {
-                pendingTableBody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Failed to load withdrawals: ${data.error}</td></tr>`;
-                completedTableBody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Failed to load withdrawals: ${data.error}</td></tr>`;
+                pendingTableBody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Failed to load withdrawals: ${escapeHtml(data.error)}</td></tr>`;
+                completedTableBody.innerHTML = `<tr><td colspan="7" class="text-center text-danger">Failed to load withdrawals: ${escapeHtml(data.error)}</td></tr>`;
                 return;
             }
             const pending = data.withdrawals.filter(withdrawal => withdrawal.status === 'pending');
@@ -215,7 +254,7 @@ function loadWithdrawals() {
 function withdrawalRow(withdrawal, pending) {
     const status = pending ? '<span class="badge bg-warning text-dark">Pending</span>' : '<span class="badge bg-success">Approved</span>';
     const actions = pending ? `<td class="text-end"><button class="btn btn-sm btn-success me-1" onclick="approveWithdrawal(${withdrawal.id})"><i class="fa fa-check"></i> Approve</button><button class="btn btn-sm btn-danger" onclick="rejectWithdrawal(${withdrawal.id})"><i class="fa fa-times"></i> Reject</button></td>` : '';
-    return `<tr><td>#${withdrawal.id}</td><td>${withdrawal.user_name}</td><td>${withdrawal.user_email}</td><td>$${Number(withdrawal.amount).toFixed(2)}</td><td><code>${withdrawal.wallet_address}</code></td><td>${new Date(withdrawal.date_created).toLocaleString()}</td><td>${status}</td>${actions}</tr>`;
+    return `<tr><td>#${Number(withdrawal.id)}</td><td>${escapeHtml(withdrawal.user_name)}</td><td>${escapeHtml(withdrawal.user_email)}</td><td>$${Number(withdrawal.amount).toFixed(2)}</td><td><code>${escapeHtml(withdrawal.wallet_address)}</code></td><td>${escapeHtml(new Date(withdrawal.date_created).toLocaleString())}</td><td>${status}</td>${actions}</tr>`;
 }
 
 function loadUsers() {
@@ -224,7 +263,7 @@ function loadUsers() {
         .then(res => res.json())
         .then(data => {
             if (!data.success) {
-                tableBody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Failed to load users: ${data.error}</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Failed to load users: ${escapeHtml(data.error)}</td></tr>`;
                 return;
             }
 
@@ -244,18 +283,18 @@ function loadUsers() {
                 
                 html += `
                     <tr>
-                        <td><strong>#${user.id}</strong></td>
-                        <td>${user.name}</td>
-                        <td>${user.email}</td>
+                        <td><strong>#${escapeHtml(user.id)}</strong></td>
+                        <td>${escapeHtml(user.name)}</td>
+                        <td>${escapeHtml(user.email)}</td>
                         <td>$${user.balance.toFixed(2)}</td>
                         <td>$${user.earnings.toFixed(2)}</td>
                         <td>${user.invites_count}</td>
                         <td>${roleBadge}</td>
                         <td class="text-end">
-                            <button class="btn btn-sm btn-info text-white me-1" onclick="viewUserDetails(${user.id})">
+                            <button class="btn btn-sm btn-info text-white me-1" onclick="viewUserDetails(${escapeHtml(JSON.stringify(String(user.id)))})">
                                 <i class="fa fa-eye"></i> Details
                             </button>
-                            <button class="btn btn-sm btn-danger" onclick="deleteUserAccount(${user.id}, '${user.name}')">
+                            <button class="btn btn-sm btn-danger" onclick="deleteUserAccount(${escapeHtml(JSON.stringify(String(user.id)))}, ${escapeHtml(JSON.stringify(String(user.name)))})">
                                 <i class="fa fa-trash"></i> Delete
                             </button>
                         </td>
@@ -276,7 +315,7 @@ function loadDeposits() {
         .then(res => res.json())
         .then(data => {
             if (!data.success) {
-                tableBody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Failed to load deposits: ${data.error}</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Failed to load deposits: ${escapeHtml(data.error)}</td></tr>`;
                 return;
             }
 
@@ -319,12 +358,12 @@ function loadDeposits() {
 
                 html += `
                     <tr>
-                        <td><strong>#${deposit.id}</strong></td>
-                        <td>${deposit.user_name}</td>
-                        <td>${deposit.user_email}</td>
+                        <td><strong>#${Number(deposit.id)}</strong></td>
+                        <td>${escapeHtml(deposit.user_name)}</td>
+                        <td>${escapeHtml(deposit.user_email)}</td>
                         <td><strong>$${deposit.amount.toFixed(2)}</strong></td>
-                        <td><code>${deposit.wallet_address}</code></td>
-                        <td>${formattedDate}</td>
+                        <td><code>${escapeHtml(deposit.wallet_address)}</code></td>
+                        <td>${escapeHtml(formattedDate)}</td>
                         <td>${statusBadge}</td>
                         <td class="text-end">${actionButtons}</td>
                     </tr>
@@ -354,7 +393,7 @@ function viewUserDetails(userId) {
         .then(res => res.json())
         .then(data => {
             if (!data.success) {
-                modalBody.innerHTML = `<div class="alert alert-danger">Error: ${data.error}</div>`;
+                modalBody.innerHTML = `<div class="alert alert-danger">Error: ${escapeHtml(data.error)}</div>`;
                 return;
             }
 
@@ -366,7 +405,7 @@ function viewUserDetails(userId) {
                 : `<ul class="list-group">
                     ${user.payment_methods.map(m => `
                         <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <span><strong>${m.method_type.toUpperCase()}</strong>: ${m.provider} - Acc: ${m.account_number} (${m.account_name})</span>
+                            <span><strong>${escapeHtml(m.method_type).toUpperCase()}</strong>: ${escapeHtml(m.provider)} - Acc: ${escapeHtml(m.account_number)} (${escapeHtml(m.account_name)})</span>
                         </li>
                     `).join('')}
                    </ul>`;
@@ -376,7 +415,7 @@ function viewUserDetails(userId) {
                 : `<ul class="list-group">
                     ${user.investments.map(i => `
                         <li class="list-group-item d-flex justify-content-between align-items-center">
-                                <span><strong>${i.plan_name}</strong> - Amount: $${i.amount} (Yield: $${i.daily_return}/day)</span>
+                                <span><strong>${escapeHtml(i.plan_name)}</strong> - Amount: $${Number(i.amount).toFixed(2)} (Yield: $${Number(i.daily_return).toFixed(2)}/day)</span>
                             <span class="badge bg-primary rounded-pill">${new Date(i.date_created).toLocaleDateString()}</span>
                         </li>
                     `).join('')}
@@ -387,7 +426,7 @@ function viewUserDetails(userId) {
                 : `<ul class="list-group">
                     ${user.withdrawals.map(w => `
                         <li class="list-group-item d-flex justify-content-between align-items-center">
-                            <span>Amount: $${w.amount} - Status: <strong>${w.status}</strong></span>
+                            <span>Amount: $${Number(w.amount).toFixed(2)} - Status: <strong>${escapeHtml(w.status)}</strong></span>
                             <span class="badge bg-secondary rounded-pill">${new Date(w.date_created).toLocaleDateString()}</span>
                         </li>
                     `).join('')}
@@ -398,14 +437,14 @@ function viewUserDetails(userId) {
                     <div class="col-md-6">
                         <h6>Basic Details</h6>
                         <table class="table table-bordered">
-                            <tr><th>Full Name</th><td>${[user.first_name, user.last_name].filter(Boolean).join(' ') || user.name}</td></tr>
-                            <tr><th>Username</th><td>${user.name}</td></tr>
-                            <tr><th>Email</th><td>${user.email}</td></tr>
-                            <tr><th>Nickname</th><td>${user.nickname || '-'}</td></tr>
-                            <tr><th>Phone</th><td>${user.phone || '-'}</td></tr>
-                            <tr><th>Country</th><td>${user.country || '-'}</td></tr>
-                            <tr><th>DOB</th><td>${user.dob || '-'}</td></tr>
-                            <tr><th>Tier Level</th><td>${user.tier_level}</td></tr>
+                            <tr><th>Full Name</th><td>${escapeHtml([user.first_name, user.last_name].filter(Boolean).join(' ') || user.name)}</td></tr>
+                            <tr><th>Username</th><td>${escapeHtml(user.name)}</td></tr>
+                            <tr><th>Email</th><td>${escapeHtml(user.email)}</td></tr>
+                            <tr><th>Nickname</th><td>${escapeHtml(user.nickname || '-')}</td></tr>
+                            <tr><th>Phone</th><td>${escapeHtml(user.phone || '-')}</td></tr>
+                            <tr><th>Country</th><td>${escapeHtml(user.country || '-')}</td></tr>
+                            <tr><th>DOB</th><td>${escapeHtml(user.dob || '-')}</td></tr>
+                            <tr><th>Tier Level</th><td>${escapeHtml(user.tier_level)}</td></tr>
                         </table>
                     </div>
                     <div class="col-md-6">

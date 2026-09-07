@@ -2,10 +2,18 @@ const express = require('express');
 const session = require('express-session');
 const bcrypt = require('bcryptjs');
 const path = require('path');
+const crypto = require('crypto');
 const db = require('./database');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
+    throw new Error('SESSION_SECRET must be configured in production.');
+}
+
+app.disable('x-powered-by');
 
 const investmentPlans = {
     Regular: { amount: 20, rate: 0.05 },
@@ -21,11 +29,50 @@ const investmentPlans = {
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(session({
-    secret: 'side-hustle-trader-super-secret-key-12345',
+    secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
-    cookie: { maxAge: 24 * 60 * 60 * 1000 } // 1 day
+    cookie: {
+        maxAge: 24 * 60 * 60 * 1000,
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: process.env.NODE_ENV === 'production'
+    }
 }));
+
+// Browser sessions must not be usable by cross-site state-changing requests.
+app.use((req, res, next) => {
+    const stateChangingMethod = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
+    if (!stateChangingMethod || !req.path.startsWith('/api/')) {
+        return next();
+    }
+
+    const origin = req.get('origin');
+    const referer = req.get('referer');
+    const source = origin || referer;
+    if (!source) {
+        return res.status(403).json({ error: 'A same-origin request is required.' });
+    }
+
+    try {
+        const sourceUrl = new URL(source);
+        if (sourceUrl.origin !== `${req.protocol}://${req.get('host')}`) {
+            return res.status(403).json({ error: 'Cross-origin request blocked.' });
+        }
+    } catch (error) {
+        return res.status(403).json({ error: 'Invalid request origin.' });
+    }
+
+    next();
+});
+
+function establishSession(req, userId, callback) {
+    req.session.regenerate(err => {
+        if (err) return callback(err);
+        req.session.userId = userId;
+        callback(null);
+    });
+}
 
 // Route guard middleware for secure static pages
 const securePages = ['/home.html', '/profile.html', '/invest.html', '/invite.html', '/admin.html'];
@@ -53,7 +100,19 @@ app.use((req, res, next) => {
     next();
 });
 
-// Serve static directory files
+// Never expose the database, backend source, or development files through the public site.
+app.use((req, res, next) => {
+    const requestPath = decodeURIComponent(req.path).replace(/^\/+/, '');
+    const blockedPath = /^(?:database(?:\.sqlite(?:\.bak)?|\.js)|server\.js|package(?:\.json|-lock\.json)|scratch(?:\/|$)|scss(?:\/|$)|sx(?:\/|$)|\.git(?:\/|$))/i.test(requestPath);
+
+    if (blockedPath) {
+        return res.status(404).end();
+    }
+
+    next();
+});
+
+// Serve public site files
 app.use(express.static(path.join(__dirname)));
 
 // API Routes
@@ -86,15 +145,18 @@ app.post('/api/auth/register', (req, res) => {
                 return res.status(500).json({ error: 'Registration failed.' });
             }
             
-            // Log user in automatically after register
-            req.session.userId = userId;
-            
-            // If they referred themselves, set referrer_id to null
-            if (validReferrerId && validReferrerId === userId) {
-                db.run(`UPDATE users SET referrer_id = NULL WHERE id = ?`, [userId]);
-            }
-            
-            res.json({ success: true, message: 'Registration successful!' });
+            establishSession(req, userId, sessionErr => {
+                if (sessionErr) {
+                    return res.status(500).json({ error: 'Registration succeeded, but sign-in failed.' });
+                }
+
+                // If they referred themselves, set referrer_id to null
+                if (validReferrerId && validReferrerId === userId) {
+                    db.run(`UPDATE users SET referrer_id = NULL WHERE id = ?`, [userId]);
+                }
+
+                res.json({ success: true, message: 'Registration successful!' });
+            });
             });
         };
 
@@ -134,9 +196,14 @@ app.post('/api/auth/login', (req, res) => {
                 return res.status(400).json({ error: 'Invalid email or password.' });
             }
             
-            req.session.userId = user.id;
-            // Return admin flag so the frontend can redirect admins to the admin dashboard
-            res.json({ success: true, message: 'Logged in successfully!', is_admin: !!user.is_admin });
+            establishSession(req, user.id, sessionErr => {
+                if (sessionErr) {
+                    return res.status(500).json({ error: 'Sign in failed.' });
+                }
+
+                // Return admin flag so the frontend can redirect admins to the admin dashboard
+                res.json({ success: true, message: 'Logged in successfully!', is_admin: !!user.is_admin });
+            });
         });
     });
 });
@@ -286,6 +353,15 @@ app.get('/api/admin/support', isAdmin, (req, res) => {
     });
 });
 
+app.delete('/api/admin/support', isAdmin, (req, res) => {
+    db.run(`DELETE FROM support_messages`, function(err) {
+        if (err) {
+            return res.status(500).json({ error: 'Failed to clear support messages.' });
+        }
+        res.json({ success: true, deleted: this.changes, message: 'Support messages cleared successfully.' });
+    });
+});
+
 app.post('/api/admin/support/:id/reply', isAdmin, (req, res) => {
     const supportId = Number(req.params.id);
     const reply = typeof req.body.reply === 'string' ? req.body.reply.trim() : '';
@@ -401,28 +477,35 @@ app.post('/api/invest', (req, res) => {
         return res.status(400).json({ error: 'Invalid investment details.' });
     }
     
-    // Check balance first
-    db.get(`SELECT balance FROM users WHERE id = ?`, [req.session.userId], (err, user) => {
-        if (err || !user) {
-            return res.status(500).json({ error: 'Failed to retrieve user.' });
-        }
-        
-        if (user.balance < planAmount) {
-            return res.status(400).json({ error: 'Insufficient balance to invest in this plan.' });
-        }
-        
-        // Each investment earns 5% daily indefinitely.
-        const dailyReturn = parseFloat((planAmount * plan.rate).toFixed(2));
-        
-        db.serialize(() => {
-            // Deduct balance
-            db.run(`UPDATE users SET balance = balance - ? WHERE id = ?`, [planAmount, req.session.userId]);
-            
-            // Insert investment
-            db.run(`INSERT INTO investments (user_id, plan_name, amount, daily_return, accrued_yield, yield_days) VALUES (?, ?, ?, ?, 0, 0)`, 
-                [req.session.userId, plan_name, planAmount, dailyReturn]);
-                
-            res.json({ success: true, message: `Successfully invested $${planAmount} in ${plan_name} plan!` });
+    // Each investment earns 5% daily indefinitely.
+    const dailyReturn = parseFloat((planAmount * plan.rate).toFixed(2));
+
+    db.serialize(() => {
+        db.run('BEGIN IMMEDIATE TRANSACTION', beginErr => {
+            if (beginErr) {
+                return res.status(500).json({ error: 'Investment could not be started.' });
+            }
+
+            db.run(`UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?`,
+                [planAmount, req.session.userId, planAmount], function(balanceErr) {
+                    if (balanceErr || this.changes !== 1) {
+                        return db.run('ROLLBACK', () => res.status(400).json({ error: 'Insufficient balance to invest in this plan.' }));
+                    }
+
+                    db.run(`INSERT INTO investments (user_id, plan_name, amount, daily_return, accrued_yield, yield_days) VALUES (?, ?, ?, ?, 0, 0)`,
+                        [req.session.userId, plan_name, planAmount, dailyReturn], function(insertErr) {
+                            if (insertErr) {
+                                return db.run('ROLLBACK', () => res.status(500).json({ error: 'Investment could not be created.' }));
+                            }
+
+                            db.run('COMMIT', commitErr => {
+                                if (commitErr) {
+                                    return db.run('ROLLBACK', () => res.status(500).json({ error: 'Investment could not be completed.' }));
+                                }
+                                res.json({ success: true, message: `Successfully invested $${planAmount} in ${plan_name} plan!` });
+                            });
+                        });
+                });
         });
     });
 });
@@ -441,26 +524,42 @@ app.post('/api/withdraw', (req, res) => {
         return res.status(400).json({ error: 'Enter a valid amount and crypto wallet address.' });
     }
     
-    db.get(`SELECT balance, earnings FROM users WHERE id = ?`, [req.session.userId], (err, user) => {
-        if (err || !user) {
-            return res.status(500).json({ error: 'Failed to retrieve user.' });
-        }
+    db.serialize(() => {
+        db.run('BEGIN IMMEDIATE TRANSACTION', beginErr => {
+            if (beginErr) {
+                return res.status(500).json({ error: 'Failed to start withdrawal request.' });
+            }
 
-        if (Number(user.earnings) < 25) {
-            return res.status(400).json({ error: 'Earn $25.00 in yield to unlock withdrawals.' });
-        }
-
-        if (withdrawAmount > Number(user.balance)) {
-            return res.status(400).json({ error: 'Withdrawal amount exceeds your available balance.' });
-        }
-        
-        db.run(`INSERT INTO withdrawals (user_id, amount, wallet_address, status) VALUES (?, ?, ?, 'pending')`,
-            [req.session.userId, withdrawAmount, walletAddress], function(insertErr) {
-                if (insertErr) {
-                    return res.status(500).json({ error: 'Failed to create withdrawal request.' });
+            db.get(`SELECT balance, earnings FROM users WHERE id = ?`, [req.session.userId], (err, user) => {
+                if (err || !user) {
+                    return db.run('ROLLBACK', () => res.status(500).json({ error: 'Failed to retrieve user.' }));
                 }
-                
-                res.json({ success: true, message: `Withdrawal request submitted for $${withdrawAmount}. It is awaiting administrator approval.` });
+
+                if (Number(user.earnings) < 25) {
+                    return db.run('ROLLBACK', () => res.status(400).json({ error: 'Earn $25.00 in yield to unlock withdrawals.' }));
+                }
+
+                db.run(`UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?`,
+                    [withdrawAmount, req.session.userId, withdrawAmount], function(balanceErr) {
+                        if (balanceErr || this.changes !== 1) {
+                            return db.run('ROLLBACK', () => res.status(400).json({ error: 'Withdrawal amount exceeds your available balance.' }));
+                        }
+
+                        db.run(`INSERT INTO withdrawals (user_id, amount, wallet_address, status) VALUES (?, ?, ?, 'pending')`,
+                            [req.session.userId, withdrawAmount, walletAddress], function(insertErr) {
+                                if (insertErr) {
+                                    return db.run('ROLLBACK', () => res.status(500).json({ error: 'Failed to create withdrawal request.' }));
+                                }
+
+                                db.run('COMMIT', commitErr => {
+                                    if (commitErr) {
+                                        return db.run('ROLLBACK', () => res.status(500).json({ error: 'Failed to create withdrawal request.' }));
+                                    }
+                                    res.json({ success: true, message: `Withdrawal request submitted for $${withdrawAmount}. It is awaiting administrator approval.` });
+                                });
+                            });
+                    });
+            });
         });
     });
 });
@@ -480,35 +579,50 @@ app.post('/api/earnings/tick', (req, res) => {
 
         let totalReturn = 0;
         let index = 0;
-        const creditNext = () => {
-            if (index >= investments.length) {
-                const message = totalReturn > 0
-                    ? `Daily returns added: $${totalReturn.toFixed(2)}`
-                    : 'No new daily returns are available today.';
-                return res.json({ success: true, added: totalReturn, message });
-            }
+        db.serialize(() => {
+            db.run('BEGIN IMMEDIATE TRANSACTION', beginErr => {
+                if (beginErr) {
+                    return res.status(500).json({ error: 'Simulation could not be started.' });
+                }
 
-            const investment = investments[index++];
-            const accruedYield = Number(investment.accrued_yield) || 0;
-            const yieldDays = Number(investment.yield_days) || 0;
-            const canCredit = investment.last_yield_date !== today;
-            if (!canCredit) return creditNext();
+                const creditNext = () => {
+                    if (index >= investments.length) {
+                        return db.run('COMMIT', commitErr => {
+                            if (commitErr) {
+                                return db.run('ROLLBACK', () => res.status(500).json({ error: 'Simulation update failed.' }));
+                            }
+                            const message = totalReturn > 0
+                                ? `Daily returns added: $${totalReturn.toFixed(2)}`
+                                : 'No new daily returns are available today.';
+                            res.json({ success: true, added: totalReturn, message });
+                        });
+                    }
 
-            const credit = Number(investment.daily_return);
-            db.run(`UPDATE investments
-                    SET accrued_yield = accrued_yield + ?, yield_days = yield_days + 1, last_yield_date = ?
-                    WHERE id = ?`, [credit, today, investment.id], (updateErr) => {
-                if (updateErr) return res.status(500).json({ error: 'Simulation update failed.' });
-                db.run(`UPDATE users SET balance = balance + ?, earnings = earnings + ? WHERE id = ?`,
-                    [credit, credit, req.session.userId], (balanceErr) => {
-                        if (balanceErr) return res.status(500).json({ error: 'Simulation update failed.' });
-                        totalReturn += credit;
-                        creditNext();
-                    });
+                    const investment = investments[index++];
+                    const credit = Number(investment.daily_return);
+                    db.run(`UPDATE investments
+                            SET accrued_yield = accrued_yield + ?, yield_days = yield_days + 1, last_yield_date = ?
+                            WHERE id = ? AND (last_yield_date IS NULL OR last_yield_date <> ?)`,
+                        [credit, today, investment.id, today], function(updateErr) {
+                            if (updateErr) {
+                                return db.run('ROLLBACK', () => res.status(500).json({ error: 'Simulation update failed.' }));
+                            }
+                            if (this.changes !== 1) return creditNext();
+
+                            db.run(`UPDATE users SET balance = balance + ?, earnings = earnings + ? WHERE id = ?`,
+                                [credit, credit, req.session.userId], balanceErr => {
+                                    if (balanceErr) {
+                                        return db.run('ROLLBACK', () => res.status(500).json({ error: 'Simulation update failed.' }));
+                                    }
+                                    totalReturn += credit;
+                                    creditNext();
+                                });
+                        });
+                };
+
+                creditNext();
             });
-        };
-
-        creditNext();
+        });
     });
 });
 
@@ -683,56 +797,72 @@ app.post('/api/admin/deposits/approve/:id', isAdmin, (req, res) => {
             const isFirstDeposit = (!err && countRow && countRow.count === 0);
             
             db.serialize(() => {
-                // Update deposit status to completed
-                db.run(`UPDATE deposits SET status = 'completed' WHERE id = ?`, [depositId]);
-                // Credit user balance
-                db.run(`UPDATE users SET balance = balance + ? WHERE id = ?`, [deposit.amount, deposit.user_id], function(err) {
-                    if (err) {
-                        return res.status(500).json({ error: 'Failed to credit user balance.' });
+                db.run('BEGIN IMMEDIATE TRANSACTION', beginErr => {
+                    if (beginErr) {
+                        return res.status(500).json({ error: 'Failed to approve deposit.' });
                     }
 
-                    createNotification(
-                        deposit.user_id,
-                        'deposit_approved',
-                        'Deposit approved',
-                        `$${deposit.amount.toFixed(2)} has been added to your account balance.`,
-                        (notificationErr) => {
-                            if (notificationErr) {
-                                return res.status(500).json({ error: 'Failed to create deposit notification.' });
-                            }
-                    
-                            // If it is their first deposit, process the one-time referral reward.
-                            if (isFirstDeposit) {
-                                db.get(`SELECT referrer_id, referral_bonus_awarded FROM users WHERE id = ?`, [deposit.user_id], (err, userRow) => {
-                                    if (!err && userRow && userRow.referrer_id && !userRow.referral_bonus_awarded && Number(userRow.referrer_id) !== Number(deposit.user_id)) {
-                                        const referrerId = userRow.referrer_id;
-                                        db.run(`UPDATE users SET balance = balance + 0.50, earnings = earnings + 0.50,
-                                                invites_count = invites_count + 1 WHERE id = ? AND id != ?`,
-                                            [referrerId, deposit.user_id], function(err) {
-                                            if (!err && this.changes === 1) {
-                                                db.run(`UPDATE users SET referral_bonus_awarded = 1 WHERE id = ?`, [deposit.user_id]);
-                                                db.get(`SELECT invites_count FROM users WHERE id = ?`, [referrerId], (err, row) => {
-                                                    if (!err && row) {
-                                                        const newCount = row.invites_count;
-                                                        let newTier = 'Level 1';
-                                                        if (newCount >= 12) newTier = 'Level 5';
-                                                        else if (newCount >= 8) newTier = 'Level 4';
-                                                        else if (newCount >= 4) newTier = 'Level 3';
-                                                        else if (newCount >= 1) newTier = 'Level 2';
-                                                        db.run(`UPDATE users SET tier_level = ? WHERE id = ?`, [newTier, referrerId]);
-                                                    }
-                                                });
-                                                createNotification(referrerId, 'referral_bonus', 'Referral bonus credited',
-                                                    '$0.50 has been added for your confirmed referral.', () => {});
-                                            }
-                                        });
-                                    }
-                                });
-                            }
-                    
-                            res.json({ success: true, message: `Deposit approved! $${deposit.amount} has been credited to the user.` });
+                    // Claim the pending deposit exactly once.
+                    db.run(`UPDATE deposits SET status = 'completed' WHERE id = ? AND status = 'pending'`, [depositId], function(claimErr) {
+                        if (claimErr || this.changes !== 1) {
+                            return db.run('ROLLBACK', () => res.status(400).json({ error: 'Deposit has already been processed.' }));
                         }
-                    );
+
+                        db.run(`UPDATE users SET balance = balance + ? WHERE id = ?`, [deposit.amount, deposit.user_id], function(balanceErr) {
+                            if (balanceErr || this.changes !== 1) {
+                                return db.run('ROLLBACK', () => res.status(500).json({ error: 'Failed to credit user balance.' }));
+                            }
+
+                            db.run('COMMIT', commitErr => {
+                                if (commitErr) {
+                                    return db.run('ROLLBACK', () => res.status(500).json({ error: 'Failed to approve deposit.' }));
+                                }
+
+                                createNotification(
+                                    deposit.user_id,
+                                    'deposit_approved',
+                                    'Deposit approved',
+                                    `$${deposit.amount.toFixed(2)} has been added to your account balance.`,
+                                    (notificationErr) => {
+                                        if (notificationErr) {
+                                            return res.status(500).json({ error: 'Deposit approved but notification failed.' });
+                                        }
+                    
+                                        // If it is their first deposit, process the one-time referral reward.
+                                        if (isFirstDeposit) {
+                                            db.get(`SELECT referrer_id, referral_bonus_awarded FROM users WHERE id = ?`, [deposit.user_id], (err, userRow) => {
+                                                if (!err && userRow && userRow.referrer_id && !userRow.referral_bonus_awarded && userRow.referrer_id !== deposit.user_id) {
+                                                    const referrerId = userRow.referrer_id;
+                                                    db.run(`UPDATE users SET balance = balance + 0.50, earnings = earnings + 0.50,
+                                                            invites_count = invites_count + 1 WHERE id = ?`,
+                                                        [referrerId], function(referrerErr) {
+                                                        if (!referrerErr && this.changes === 1) {
+                                                            db.run(`UPDATE users SET referral_bonus_awarded = 1 WHERE id = ? AND referral_bonus_awarded = 0`, [deposit.user_id]);
+                                                            db.get(`SELECT invites_count FROM users WHERE id = ?`, [referrerId], (tierErr, row) => {
+                                                                if (!tierErr && row) {
+                                                                    const newCount = row.invites_count;
+                                                                    let newTier = 'Level 1';
+                                                                    if (newCount >= 12) newTier = 'Level 5';
+                                                                    else if (newCount >= 8) newTier = 'Level 4';
+                                                                    else if (newCount >= 4) newTier = 'Level 3';
+                                                                    else if (newCount >= 1) newTier = 'Level 2';
+                                                                    db.run(`UPDATE users SET tier_level = ? WHERE id = ?`, [newTier, referrerId]);
+                                                                }
+                                                            });
+                                                            createNotification(referrerId, 'referral_bonus', 'Referral bonus credited',
+                                                                '$0.50 has been added for your confirmed referral.', () => {});
+                                                        }
+                                                    });
+                                                }
+                                            });
+                                        }
+                    
+                                        res.json({ success: true, message: `Deposit approved! $${deposit.amount} has been credited to the user.` });
+                                    }
+                                );
+                            });
+                        });
+                    });
                 });
             });
         });
@@ -791,7 +921,7 @@ app.get('/api/admin/withdrawals', isAdmin, (req, res) => {
     });
 });
 
-// Approve a withdrawal that has already reserved the user's balance.
+// Approve a withdrawal whose balance was reserved at request time.
 app.post('/api/admin/withdrawals/approve/:id', isAdmin, (req, res) => {
     db.get(`SELECT * FROM withdrawals WHERE id = ?`, [req.params.id], (err, withdrawal) => {
         if (err || !withdrawal) {
@@ -801,26 +931,14 @@ app.post('/api/admin/withdrawals/approve/:id', isAdmin, (req, res) => {
             return res.status(400).json({ error: 'Withdrawal has already been processed.' });
         }
 
-        db.serialize(() => {
-            db.run('BEGIN TRANSACTION');
-            db.run(`UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?`,
-                [withdrawal.amount, withdrawal.user_id, withdrawal.amount], function(balanceErr) {
-                    if (balanceErr || this.changes !== 1) {
-                        return db.run('ROLLBACK', () => res.status(400).json({ error: 'User has insufficient balance for this withdrawal.' }));
-                    }
-                    db.run(`UPDATE withdrawals SET status = 'completed' WHERE id = ? AND status = 'pending'`, [req.params.id], function(updateErr) {
-                        if (updateErr || this.changes !== 1) {
-                            return db.run('ROLLBACK', () => res.status(400).json({ error: 'Withdrawal has already been processed.' }));
-                        }
-                        db.run('COMMIT', commitErr => {
-                            if (commitErr) return res.status(500).json({ error: 'Failed to approve withdrawal.' });
-                            createNotification(withdrawal.user_id, 'withdrawal_approved', 'Withdrawal approved',
-                                `$${withdrawal.amount.toFixed(2)} will be sent to your crypto wallet.`, notificationErr => {
-                                    if (notificationErr) return res.status(500).json({ error: 'Withdrawal approved but notification failed.' });
-                                    res.json({ success: true, message: 'Withdrawal approved successfully.' });
-                                });
-                        });
-                    });
+        db.run(`UPDATE withdrawals SET status = 'completed' WHERE id = ? AND status = 'pending'`, [req.params.id], function(updateErr) {
+            if (updateErr || this.changes !== 1) {
+                return res.status(400).json({ error: 'Withdrawal has already been processed.' });
+            }
+            createNotification(withdrawal.user_id, 'withdrawal_approved', 'Withdrawal approved',
+                `$${withdrawal.amount.toFixed(2)} will be sent to your crypto wallet.`, notificationErr => {
+                    if (notificationErr) return res.status(500).json({ error: 'Withdrawal approved but notification failed.' });
+                    res.json({ success: true, message: 'Withdrawal approved successfully.' });
                 });
         });
     });
@@ -842,15 +960,26 @@ app.post('/api/admin/withdrawals/reject/:id', isAdmin, (req, res) => {
         }
 
         db.serialize(() => {
-            db.run(`UPDATE withdrawals SET status = 'rejected', rejection_reason = ? WHERE id = ? AND status = 'pending'`, [reason, req.params.id], function(updateErr) {
-                if (updateErr || this.changes !== 1) {
-                    return res.status(500).json({ error: 'Failed to reject withdrawal.' });
-                }
-                createNotification(withdrawal.user_id, 'withdrawal_rejected', 'Withdrawal rejected',
-                    `Your $${withdrawal.amount.toFixed(2)} withdrawal was rejected. Reason: ${reason}`, notificationErr => {
-                        if (notificationErr) return res.status(500).json({ error: 'Withdrawal rejected but notification failed.' });
-                        res.json({ success: true, message: 'Withdrawal rejected. Your balance was not changed.' });
+            db.run('BEGIN IMMEDIATE TRANSACTION', beginErr => {
+                if (beginErr) return res.status(500).json({ error: 'Failed to reject withdrawal.' });
+                db.run(`UPDATE withdrawals SET status = 'rejected', rejection_reason = ? WHERE id = ? AND status = 'pending'`, [reason, req.params.id], function(updateErr) {
+                    if (updateErr || this.changes !== 1) {
+                        return db.run('ROLLBACK', () => res.status(400).json({ error: 'Withdrawal has already been processed.' }));
+                    }
+                    db.run(`UPDATE users SET balance = balance + ? WHERE id = ?`, [withdrawal.amount, withdrawal.user_id], function(balanceErr) {
+                        if (balanceErr || this.changes !== 1) {
+                            return db.run('ROLLBACK', () => res.status(500).json({ error: 'Failed to restore withdrawal balance.' }));
+                        }
+                        db.run('COMMIT', commitErr => {
+                            if (commitErr) return db.run('ROLLBACK', () => res.status(500).json({ error: 'Failed to reject withdrawal.' }));
+                            createNotification(withdrawal.user_id, 'withdrawal_rejected', 'Withdrawal rejected',
+                                `Your $${withdrawal.amount.toFixed(2)} withdrawal was rejected. Reason: ${reason}`, notificationErr => {
+                                if (notificationErr) return res.status(500).json({ error: 'Withdrawal rejected but notification failed.' });
+                                res.json({ success: true, message: 'Withdrawal rejected and the reserved balance was restored.' });
+                            });
+                        });
                     });
+                });
             });
         });
     });
