@@ -72,13 +72,13 @@ app.post('/api/auth/register', (req, res) => {
         }
         
         const rawReferrerId = req.body.referrerId;
-        const parsedReferrerId = typeof rawReferrerId === 'string' && /^\d+$/.test(rawReferrerId.trim())
-            ? Number(rawReferrerId.trim())
-            : Number(rawReferrerId);
-        const referrerId = Number.isSafeInteger(parsedReferrerId) && parsedReferrerId > 0 ? parsedReferrerId : null;
+        const referrerId = typeof rawReferrerId === 'string' && rawReferrerId.trim() ? rawReferrerId.trim() : null;
+        
         const registerUser = validReferrerId => {
-            const sql = `INSERT INTO users (name, email, password, referrer_id) VALUES (?, ?, ?, ?)`;
-            db.run(sql, [name, email, hashedPassword, validReferrerId], function(err) {
+            const crypto = require('crypto');
+            const userId = crypto.randomBytes(4).toString('hex');
+            const sql = `INSERT INTO users (id, name, email, password, referrer_id) VALUES (?, ?, ?, ?, ?)`;
+            db.run(sql, [userId, name, email, hashedPassword, validReferrerId], function(err) {
             if (err) {
                 if (err.message.includes('UNIQUE')) {
                     return res.status(400).json({ error: 'Email already exists.' });
@@ -87,11 +87,11 @@ app.post('/api/auth/register', (req, res) => {
             }
             
             // Log user in automatically after register
-            req.session.userId = this.lastID;
+            req.session.userId = userId;
             
             // If they referred themselves, set referrer_id to null
-            if (validReferrerId && validReferrerId === this.lastID) {
-                db.run(`UPDATE users SET referrer_id = NULL WHERE id = ?`, [this.lastID]);
+            if (validReferrerId && validReferrerId === userId) {
+                db.run(`UPDATE users SET referrer_id = NULL WHERE id = ?`, [userId]);
             }
             
             res.json({ success: true, message: 'Registration successful!' });

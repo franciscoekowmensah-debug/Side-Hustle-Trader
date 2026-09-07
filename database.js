@@ -15,7 +15,7 @@ function createTables() {
     db.serialize(() => {
         // Users Table
         db.run(`CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id TEXT PRIMARY KEY,
             name TEXT NOT NULL,
             email TEXT UNIQUE NOT NULL,
             password TEXT NOT NULL,
@@ -31,14 +31,14 @@ function createTables() {
             earnings REAL DEFAULT 0.0,
             invites_count INTEGER DEFAULT 0,
             is_admin INTEGER DEFAULT 0,
-            referrer_id INTEGER,
+            referrer_id TEXT,
             referral_bonus_awarded INTEGER DEFAULT 0
         )`);
 
         // Payment Methods Table
         db.run(`CREATE TABLE IF NOT EXISTS payment_methods (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
+            user_id TEXT NOT NULL,
             method_type TEXT NOT NULL,
             provider TEXT NOT NULL,
             account_number TEXT NOT NULL,
@@ -51,7 +51,7 @@ function createTables() {
         // Investments Table
         db.run(`CREATE TABLE IF NOT EXISTS investments (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
+            user_id TEXT NOT NULL,
             plan_name TEXT NOT NULL,
             amount REAL NOT NULL,
             daily_return REAL NOT NULL,
@@ -65,7 +65,7 @@ function createTables() {
         // Withdrawals Table
         db.run(`CREATE TABLE IF NOT EXISTS withdrawals (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
+            user_id TEXT NOT NULL,
             amount REAL NOT NULL,
             wallet_address TEXT NOT NULL,
             status TEXT DEFAULT 'pending',
@@ -77,7 +77,7 @@ function createTables() {
         // Deposits Table (Crypto confirmations)
         db.run(`CREATE TABLE IF NOT EXISTS deposits (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
+            user_id TEXT NOT NULL,
             amount REAL NOT NULL,
             wallet_address TEXT NOT NULL,
             status TEXT DEFAULT 'pending',
@@ -89,7 +89,7 @@ function createTables() {
         // Notifications Table
         db.run(`CREATE TABLE IF NOT EXISTS notifications (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER NOT NULL,
+            user_id TEXT NOT NULL,
             type TEXT NOT NULL,
             title TEXT NOT NULL,
             message TEXT NOT NULL,
@@ -101,7 +101,7 @@ function createTables() {
         // Support Messages Table
         db.run(`CREATE TABLE IF NOT EXISTS support_messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            user_id INTEGER,
+            user_id TEXT,
             sender_name TEXT NOT NULL,
             sender_email TEXT NOT NULL,
             subject TEXT,
@@ -161,7 +161,7 @@ function createTables() {
         db.all("PRAGMA table_info(support_messages)", (err, info) => {
             if (!err && info) {
                 const needed = {
-                    user_id: 'INTEGER',
+                    user_id: 'TEXT',
                     sender_name: 'TEXT',
                     sender_email: 'TEXT',
                     subject: 'TEXT',
@@ -207,12 +207,14 @@ function createTables() {
 
 function seedAdmin() {
     const bcrypt = require('bcryptjs');
+    const crypto = require('crypto');
     db.get(`SELECT * FROM users WHERE email = ? OR name = ?`, ['admin', 'admin'], (err, row) => {
         if (!err && !row) {
             bcrypt.hash('admin', 10, (err, hashedPassword) => {
                 if (!err) {
-                    db.run(`INSERT INTO users (name, email, password, is_admin) VALUES (?, ?, ?, 1)`,
-                        ['Admin', 'admin', hashedPassword], (err) => {
+                    const adminId = crypto.randomBytes(4).toString('hex');
+                    db.run(`INSERT INTO users (id, name, email, password, is_admin) VALUES (?, ?, ?, ?, 1)`,
+                        [adminId, 'Admin', 'admin', hashedPassword], (err) => {
                             if (err) {
                                 console.error('Failed to seed admin user:', err.message);
                             } else {
