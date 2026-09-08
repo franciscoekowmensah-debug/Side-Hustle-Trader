@@ -9,6 +9,9 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 
+// Trust the HTTPS reverse proxy used by the production host.
+app.set('trust proxy', 1);
+
 if (process.env.NODE_ENV === 'production' && !process.env.SESSION_SECRET) {
     throw new Error('SESSION_SECRET must be configured in production.');
 }
