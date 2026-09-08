@@ -1,3 +1,5 @@
 node_modules/
 database.sqlite
+database.sqlite.bak
 .DS_Store
+database.sqlite
