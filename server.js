@@ -574,6 +574,7 @@ app.post('/api/earnings/tick', (req, res) => {
     }
     
     const today = new Date().toISOString().slice(0, 10);
+    const allowRepeatCheckIns = process.env.ALLOW_REPEAT_CHECKINS === 'true';
     db.all(`SELECT id, amount, daily_return, accrued_yield, yield_days, last_yield_date
             FROM investments WHERE user_id = ? ORDER BY id`, [req.session.userId], (err, investments) => {
         if (err) {
@@ -605,8 +606,8 @@ app.post('/api/earnings/tick', (req, res) => {
                     const credit = Number(investment.daily_return);
                     db.run(`UPDATE investments
                             SET accrued_yield = accrued_yield + ?, yield_days = yield_days + 1, last_yield_date = ?
-                            WHERE id = ? AND (last_yield_date IS NULL OR last_yield_date <> ?)`,
-                        [credit, today, investment.id, today], function(updateErr) {
+                            WHERE id = ? AND (? OR last_yield_date IS NULL OR last_yield_date <> ?)`,
+                        [credit, today, investment.id, allowRepeatCheckIns ? 1 : 0, today], function(updateErr) {
                             if (updateErr) {
                                 return db.run('ROLLBACK', () => res.status(500).json({ error: 'Simulation update failed.' }));
                             }
