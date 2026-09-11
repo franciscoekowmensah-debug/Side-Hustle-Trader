@@ -133,7 +133,10 @@
             <div class="container py-5">
                 <div class="text-center mx-auto pb-5 wow fadeInUp" data-wow-delay="0.1s" style="max-width: 800px;">
                     <h4 class="text-primary">Invite</h4>
-                    <h1 class="display-4">Invite friends to increase your Tier and Earn $5</h1>
+                    <h1 class="display-4">Build your financial safety net together</h1>
+                    <p class="lead text-dark">Welcome to Side Hustle Trader, We believe building a reliable financial safety net shouldn't require a second full-time job! We make secondary income streams accessible, structured, and manageable for everyone.</p>
+                    <p class="text-dark mb-2">Check out our services here: <a id="services-referral-link" href="https://www.sidehustle-trader.com" target="_blank" rel="noopener noreferrer">https://www.sidehustle-trader.com</a></p>
+                    <p class="text-dark">Join Our Telegram for updates:<br><a href="https://t.me/+EnMud8XFaCQ3ZGIO" target="_blank" rel="noopener noreferrer">https://t.me/+EnMud8XFaCQ3ZGIO</a></p>
                 </div>
                 <div class="row g-4 justify-content-center">
                     <div class="col-md-6 col-lg-6 col-xl-4 wow fadeInUp" data-wow-delay="0.1s">
@@ -170,7 +173,16 @@
                             <div class="my-4">
                                 <h6>Your Referral Link:</h6>
                                 <input type="text" id="referral-link" class="form-control mb-2" readonly>
-                                <button id="copy-ref-btn" class="btn btn-sm btn-outline-primary rounded-pill w-100 mb-3">Copy Link</button>
+                                <div class="d-grid gap-2">
+                                    <button id="copy-ref-btn" class="btn btn-sm btn-outline-primary rounded-pill">Copy Link</button>
+                                    <button id="share-ref-btn" class="btn btn-sm btn-primary rounded-pill" type="button">Share Invite</button>
+                                </div>
+                                <div id="social-share-links" class="d-flex flex-wrap gap-2 mt-3" aria-label="Share invite on social apps">
+                                    <a id="share-telegram" class="btn btn-sm btn-outline-info" target="_blank" rel="noopener noreferrer" aria-label="Share on Telegram"><i class="fab fa-telegram-plane"></i> Telegram</a>
+                                    <a id="share-whatsapp" class="btn btn-sm btn-outline-success" target="_blank" rel="noopener noreferrer" aria-label="Share on WhatsApp"><i class="fab fa-whatsapp"></i> WhatsApp</a>
+                                    <a id="share-facebook" class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener noreferrer" aria-label="Share on Facebook"><i class="fab fa-facebook-f"></i> Facebook</a>
+                                    <a id="share-x" class="btn btn-sm btn-outline-dark" target="_blank" rel="noopener noreferrer" aria-label="Share on X"><i class="fab fa-twitter"></i> X</a>
+                                </div>
                                 <div class="alert alert-info py-2 text-center mb-0">
                                     Total Invites: <strong id="invite-count">0</strong>
                                 </div>

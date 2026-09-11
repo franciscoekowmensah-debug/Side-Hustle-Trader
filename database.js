@@ -115,6 +115,17 @@ function createTables() {
             replied_at DATETIME,
             FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE SET NULL
         )`);
+
+        // Password reset tokens are stored as hashes and can only be used once.
+        db.run(`CREATE TABLE IF NOT EXISTS password_reset_tokens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            token_hash TEXT NOT NULL UNIQUE,
+            expires_at DATETIME NOT NULL,
+            used_at DATETIME,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+        )`);
         
         console.log('Database tables verified/created successfully.');
 

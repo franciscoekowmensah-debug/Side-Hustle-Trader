@@ -6,7 +6,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const multer = require('multer');
 const db = require('./database');
-const { sendNotificationEmail } = require('./mailer');
+const { sendNotificationEmail, sendPasswordResetEmail } = require('./mailer');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -14,6 +14,7 @@ const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toStr
 const FIRST_WITHDRAWAL_EARNINGS = 15;
 const MINIMUM_DEPOSIT = 20;
 const MAX_PROOF_SIZE = 5 * 1024 * 1024;
+const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
 const proofUploadDir = path.join(__dirname, '..', 'side-hustle-trader-private', 'deposit-proofs');
 
 fs.mkdirSync(proofUploadDir, { recursive: true });
@@ -190,6 +191,87 @@ app.post('/api/auth/register', (req, res) => {
                 return res.status(500).json({ error: 'Registration failed.' });
             }
             registerUser(referrer ? referrer.id : null);
+        });
+    });
+});
+
+// Request a password reset without revealing whether an account exists.
+app.post('/api/auth/forgot-password', (req, res) => {
+    const email = typeof req.body.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const genericResponse = () => res.json({ success: true, message: 'If an account matches that email, a password reset link has been sent.' });
+
+    if (!email) {
+        return genericResponse();
+    }
+
+    db.get(`SELECT id, email FROM users WHERE lower(email) = ?`, [email], async (lookupErr, user) => {
+        if (lookupErr || !user) {
+            return genericResponse();
+        }
+
+        const token = crypto.randomBytes(32).toString('hex');
+        const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+        const expiresAt = new Date(Date.now() + PASSWORD_RESET_TTL_MS).toISOString();
+
+        db.serialize(() => {
+            db.run(`UPDATE password_reset_tokens SET used_at = CURRENT_TIMESTAMP WHERE user_id = ? AND used_at IS NULL`, [user.id]);
+            db.run(`INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, ?, ?)`, [user.id, tokenHash, expiresAt], async insertErr => {
+                if (insertErr) {
+                    console.error('Failed to create password reset token:', insertErr.message);
+                    return genericResponse();
+                }
+
+                const resetUrl = `${req.protocol}://${req.get('host')}/reset-password.html?token=${encodeURIComponent(token)}`;
+                try {
+                    await sendPasswordResetEmail({ to: user.email, resetUrl });
+                } catch (mailErr) {
+                    console.error('Failed to send password reset email:', mailErr.message);
+                }
+                genericResponse();
+            });
+        });
+    });
+});
+
+// Complete a password reset with a valid, single-use token.
+app.post('/api/auth/reset-password', (req, res) => {
+    const token = typeof req.body.token === 'string' ? req.body.token.trim() : '';
+    const newPassword = typeof req.body.new_password === 'string' ? req.body.new_password : '';
+    if (!token || newPassword.length < 8) {
+        return res.status(400).json({ error: 'A valid reset token and a password of at least 8 characters are required.' });
+    }
+
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    db.get(`SELECT id, user_id FROM password_reset_tokens
+            WHERE token_hash = ? AND used_at IS NULL AND expires_at > CURRENT_TIMESTAMP`, [tokenHash], (lookupErr, resetToken) => {
+        if (lookupErr || !resetToken) {
+            return res.status(400).json({ error: 'This password reset link is invalid or has expired.' });
+        }
+
+        bcrypt.hash(newPassword, 10, (hashErr, hashedPassword) => {
+            if (hashErr) {
+                return res.status(500).json({ error: 'Encryption error.' });
+            }
+
+            db.serialize(() => {
+                db.run('BEGIN IMMEDIATE TRANSACTION', beginErr => {
+                    if (beginErr) return res.status(500).json({ error: 'Failed to reset password.' });
+                    db.run(`UPDATE password_reset_tokens SET used_at = CURRENT_TIMESTAMP WHERE id = ? AND used_at IS NULL`, [resetToken.id], function(consumeErr) {
+                        if (consumeErr || this.changes !== 1) {
+                            return db.run('ROLLBACK', () => res.status(400).json({ error: 'This password reset link is invalid or has expired.' }));
+                        }
+                        db.run(`UPDATE users SET password = ? WHERE id = ?`, [hashedPassword, resetToken.user_id], function(updateErr) {
+                            if (updateErr || this.changes !== 1) {
+                                return db.run('ROLLBACK', () => res.status(500).json({ error: 'Failed to reset password.' }));
+                            }
+                            db.run('COMMIT', commitErr => {
+                                if (commitErr) return db.run('ROLLBACK', () => res.status(500).json({ error: 'Failed to reset password.' }));
+                                res.json({ success: true, message: 'Password reset successfully. You can now sign in.' });
+                            });
+                        });
+                    });
+                });
+            });
         });
     });
 });
@@ -913,7 +995,7 @@ app.post('/api/admin/deposits/approve/:id', isAdmin, (req, res) => {
                                             db.get(`SELECT referrer_id, referral_bonus_awarded FROM users WHERE id = ?`, [deposit.user_id], (err, userRow) => {
                                                 if (!err && userRow && userRow.referrer_id && !userRow.referral_bonus_awarded && userRow.referrer_id !== deposit.user_id) {
                                                     const referrerId = userRow.referrer_id;
-                                                    db.run(`UPDATE users SET balance = balance + 0.50, earnings = earnings + 0.50,
+                                                    db.run(`UPDATE users SET balance = balance + 5.00, earnings = earnings + 5.00,
                                                             invites_count = invites_count + 1 WHERE id = ?`,
                                                         [referrerId], function(referrerErr) {
                                                         if (!referrerErr && this.changes === 1) {
@@ -930,7 +1012,7 @@ app.post('/api/admin/deposits/approve/:id', isAdmin, (req, res) => {
                                                                 }
                                                             });
                                                             createNotification(referrerId, 'referral_bonus', 'Referral bonus credited',
-                                                                '$0.50 has been added for your confirmed referral.', () => {});
+                                                                '$5.00 has been added for your confirmed referral.', () => {});
                                                         }
                                                     });
                                                 }

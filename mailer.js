@@ -38,4 +38,21 @@ async function sendNotificationEmail({ to, title, message }) {
     });
 }
 
-module.exports = { sendNotificationEmail };
+async function sendPasswordResetEmail({ to, resetUrl }) {
+    if (!transporter || !mailFrom) {
+        if (!configurationWarningLogged) {
+            console.warn('Password reset email disabled: configure SMTP_USER, SMTP_PASSWORD, and MAIL_FROM.');
+            configurationWarningLogged = true;
+        }
+        return;
+    }
+
+    await transporter.sendMail({
+        from: mailFrom,
+        to,
+        subject: 'Side Hustle Trader: Reset your password',
+        text: `We received a request to reset your Side Hustle Trader password.\n\nUse this link within one hour to create a new password:\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`
+    });
+}
+
+module.exports = { sendNotificationEmail, sendPasswordResetEmail };

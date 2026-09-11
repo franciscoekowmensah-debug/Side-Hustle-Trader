@@ -11,11 +11,17 @@ document.addEventListener('DOMContentLoaded', () => {
                     inviteCountEl.textContent = user.invites_count || 0;
                 }
 
-                // Generate referral link
+                // Generate the public services URL with this user's referral ID.
                 const refLinkEl = document.getElementById('referral-link');
                 if (refLinkEl) {
-                    const refUrl = `${window.location.origin}/login.html?ref=${user.id}`;
+                    const refUrl = `https://www.sidehustle-trader.com?ref=${encodeURIComponent(user.id)}`;
                     refLinkEl.value = refUrl;
+                    const servicesLink = document.getElementById('services-referral-link');
+                    if (servicesLink) {
+                        servicesLink.href = refUrl;
+                        servicesLink.textContent = refUrl;
+                    }
+                    configureShareLinks(refUrl);
                 }
             }
         })
@@ -41,5 +47,36 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
             }
         });
+    }
+
+    function configureShareLinks(refUrl) {
+        const shareText = 'Welcome to Side Hustle Trader. Build a reliable financial safety net with accessible, structured secondary income streams.';
+        const encodedUrl = encodeURIComponent(refUrl);
+        const encodedText = encodeURIComponent(shareText);
+        const shareTargets = {
+            'share-telegram': `https://t.me/share/url?url=${encodedUrl}&text=${encodedText}`,
+            'share-whatsapp': `https://wa.me/?text=${encodeURIComponent(`${shareText} ${refUrl}`)}`,
+            'share-facebook': `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`,
+            'share-x': `https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`
+        };
+        Object.entries(shareTargets).forEach(([id, href]) => {
+            const link = document.getElementById(id);
+            if (link) link.href = href;
+        });
+
+        const shareButton = document.getElementById('share-ref-btn');
+        if (shareButton) {
+            shareButton.addEventListener('click', async () => {
+                if (!navigator.share) {
+                    showToast('Use one of the social buttons or copy the link to share it.', 'info');
+                    return;
+                }
+                try {
+                    await navigator.share({ title: 'Side Hustle Trader', text: shareText, url: refUrl });
+                } catch (error) {
+                    if (error.name !== 'AbortError') showToast('Unable to open the share menu.', 'error');
+                }
+            });
+        }
     }
 });

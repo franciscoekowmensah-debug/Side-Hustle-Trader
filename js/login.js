@@ -47,6 +47,19 @@ if (ref) {
     sessionStorage.setItem('referrerId', ref);
 }
 
+const preserveReferral = (url) => {
+    const referralId = urlParams.get('ref') || sessionStorage.getItem('referrerId');
+    if (!referralId) return url;
+    const target = new URL(url, window.location.href);
+    target.searchParams.set('ref', referralId);
+    return `${target.pathname}${target.search}${target.hash}`;
+};
+
+const forgotPasswordLink = document.getElementById('forgot-password-link');
+if (forgotPasswordLink) {
+    forgotPasswordLink.href = preserveReferral(forgotPasswordLink.getAttribute('href'));
+}
+
 let mainF = (e) => {
     for (var i = 0; i < switchBtn.length; i++)
         switchBtn[i].addEventListener("click", changeForm);
@@ -81,6 +94,7 @@ let mainF = (e) => {
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
+                    sessionStorage.removeItem('referrerId');
                     showToast('Registration successful! Redirecting...', 'success');
                     setTimeout(() => {
                         window.location.href = '/profile.html';
