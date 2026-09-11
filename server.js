@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const multer = require('multer');
 const db = require('./database');
+const { sendNotificationEmail } = require('./mailer');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -311,7 +312,25 @@ app.post('/api/notifications/:id/read', (req, res) => {
 
 function createNotification(userId, type, title, message, callback) {
     db.run(`INSERT INTO notifications (user_id, type, title, message) VALUES (?, ?, ?, ?)`,
-        [userId, type, title, message], callback);
+        [userId, type, title, message], function(err) {
+            if (err) {
+                return callback(err);
+            }
+
+            db.get(`SELECT email FROM users WHERE id = ?`, [userId], (userErr, user) => {
+                if (!userErr && user && user.email) {
+                    sendNotificationEmail({
+                        to: user.email,
+                        title,
+                        message
+                    }).catch(emailErr => {
+                        console.error(`Failed to send notification email to user ${userId}:`, emailErr.message);
+                    });
+                }
+            });
+
+            callback(null);
+        });
 }
 
 // Admin Middleware
