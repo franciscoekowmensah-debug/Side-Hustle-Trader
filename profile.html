@@ -443,7 +443,12 @@
                                          </div>
                                          <div class="mt-3">
                                              <label class="form-label" for="crypto-amount">Amount ($ value to deposit)</label>
-                                             <input type="number" id="crypto-amount" class="form-control" placeholder="e.g. 500">
+                                             <input type="number" id="crypto-amount" class="form-control" placeholder="e.g. 500" min="20" step="0.01">
+                                         </div>
+                                         <div class="mt-3">
+                                             <label class="form-label" for="crypto-proof">Payment Screenshot</label>
+                                             <input type="file" id="crypto-proof" class="form-control" accept="image/jpeg,image/png,image/webp">
+                                             <small class="text-muted">Upload a JPG, PNG, or WebP screenshot, up to 5 MB.</small>
                                          </div>
                                          <button id="crypto-confirm-btn" class="btn btn-success rounded-pill text-white py-2 px-4 w-100 mt-2">I have paid</button>
                                          </div>

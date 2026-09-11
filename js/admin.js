@@ -315,7 +315,7 @@ function loadDeposits() {
         .then(res => res.json())
         .then(data => {
             if (!data.success) {
-                tableBody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Failed to load deposits: ${escapeHtml(data.error)}</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="9" class="text-center text-danger">Failed to load deposits: ${escapeHtml(data.error)}</td></tr>`;
                 return;
             }
 
@@ -327,7 +327,7 @@ function loadDeposits() {
             document.getElementById('stat-completed-deposits').innerText = completedCount;
 
             if (deposits.length === 0) {
-                tableBody.innerHTML = `<tr><td colspan="8" class="text-center">No deposit transactions found.</td></tr>`;
+                tableBody.innerHTML = `<tr><td colspan="9" class="text-center">No deposit transactions found.</td></tr>`;
                 return;
             }
 
@@ -355,6 +355,9 @@ function loadDeposits() {
                 }
 
                 const formattedDate = new Date(deposit.date_created).toLocaleString();
+                const proof = deposit.proof_filename
+                    ? `<a class="btn btn-sm btn-outline-primary" href="/api/admin/deposits/${Number(deposit.id)}/proof" target="_blank" rel="noopener"><i class="fa fa-image"></i> View</a>`
+                    : '<span class="text-muted">Not provided</span>';
 
                 html += `
                     <tr>
@@ -363,6 +366,7 @@ function loadDeposits() {
                         <td>${escapeHtml(deposit.user_email)}</td>
                         <td><strong>$${deposit.amount.toFixed(2)}</strong></td>
                         <td><code>${escapeHtml(deposit.wallet_address)}</code></td>
+                        <td>${proof}</td>
                         <td>${escapeHtml(formattedDate)}</td>
                         <td>${statusBadge}</td>
                         <td class="text-end">${actionButtons}</td>

@@ -78,22 +78,31 @@ document.addEventListener('DOMContentLoaded', () => {
             e.preventDefault();
             const amount = parseFloat(document.getElementById('crypto-amount').value);
             const wallet = document.getElementById('company-wallet-addr').value;
+            const proof = document.getElementById('crypto-proof').files[0];
 
-            if (isNaN(amount) || amount <= 0) {
-                showToast('Please enter a valid deposit amount.', 'warning');
+            if (isNaN(amount) || amount < 20) {
+                showToast('The minimum deposit is $20.00.', 'warning');
+                return;
+            }
+            if (!proof) {
+                showToast('Please upload your payment screenshot.', 'warning');
                 return;
             }
 
+            const formData = new FormData();
+            formData.append('amount', amount);
+            formData.append('wallet_address', wallet);
+            formData.append('proof', proof);
             fetch('/api/deposit/crypto', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ amount, wallet_address: wallet })
+                body: formData
             })
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
                     showToast(data.message, 'success');
                     document.getElementById('crypto-amount').value = '';
+                    document.getElementById('crypto-proof').value = '';
                     loadProfileDetails();
                 } else {
                     showToast(data.error || 'Failed to submit deposit confirmation.', 'error');

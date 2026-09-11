@@ -3,11 +3,19 @@ const session = require('express-session');
 const bcrypt = require('bcryptjs');
 const path = require('path');
 const crypto = require('crypto');
+const fs = require('fs');
+const multer = require('multer');
 const db = require('./database');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const sessionSecret = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const FIRST_WITHDRAWAL_EARNINGS = 15;
+const MINIMUM_DEPOSIT = 20;
+const MAX_PROOF_SIZE = 5 * 1024 * 1024;
+const proofUploadDir = path.join(__dirname, '..', 'side-hustle-trader-private', 'deposit-proofs');
+
+fs.mkdirSync(proofUploadDir, { recursive: true });
 
 // Trust the HTTPS reverse proxy used by the production host.
 app.set('trust proxy', 1);
@@ -31,6 +39,14 @@ const investmentPlans = {
 // Middleware
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+const depositProofUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: MAX_PROOF_SIZE, files: 1 },
+    fileFilter: (req, file, callback) => {
+        const acceptedTypes = ['image/jpeg', 'image/png', 'image/webp'];
+        callback(null, acceptedTypes.includes(file.mimetype));
+    }
+});
 app.use(session({
     secret: sessionSecret,
     resave: false,
@@ -139,7 +155,7 @@ app.post('/api/auth/register', (req, res) => {
         const registerUser = validReferrerId => {
             const crypto = require('crypto');
             const userId = crypto.randomBytes(4).toString('hex');
-            const sql = `INSERT INTO users (id, name, email, password, referrer_id) VALUES (?, ?, ?, ?, ?)`;
+            const sql = `INSERT INTO users (id, name, email, password, balance, referrer_id) VALUES (?, ?, ?, ?, 0, ?)`;
             db.run(sql, [userId, name, email, hashedPassword, validReferrerId], function(err) {
             if (err) {
                 if (err.message.includes('UNIQUE')) {
@@ -538,8 +554,8 @@ app.post('/api/withdraw', (req, res) => {
                     return db.run('ROLLBACK', () => res.status(500).json({ error: 'Failed to retrieve user.' }));
                 }
 
-                if (Number(user.earnings) < 25) {
-                    return db.run('ROLLBACK', () => res.status(400).json({ error: 'Earn $25.00 in yield to unlock withdrawals.' }));
+                if (Number(user.earnings) < FIRST_WITHDRAWAL_EARNINGS) {
+                    return db.run('ROLLBACK', () => res.status(400).json({ error: `Earn $${FIRST_WITHDRAWAL_EARNINGS.toFixed(2)} in yield to unlock withdrawals.` }));
                 }
 
                 db.run(`UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?`,
@@ -631,27 +647,47 @@ app.post('/api/earnings/tick', (req, res) => {
 });
 
 // Crypto Deposit Confirmation ("I have paid")
-app.post('/api/deposit/crypto', (req, res) => {
+app.post('/api/deposit/crypto', (req, res, next) => {
     if (!req.session.userId) {
         return res.status(401).json({ error: 'Unauthorized.' });
     }
-    
-    const { amount, wallet_address } = req.body;
-    const depAmount = parseFloat(amount);
-    
-    if (isNaN(depAmount) || depAmount <= 0 || !wallet_address) {
-        return res.status(400).json({ error: 'Invalid deposit amount or wallet address.' });
-    }
-    
-    // Record deposit with 'pending' status. DO NOT credit user balance yet.
-    db.run(`INSERT INTO deposits (user_id, amount, wallet_address, status) VALUES (?, ?, ?, 'pending')`,
-        [req.session.userId, depAmount, wallet_address], function(err) {
-            if (err) {
-                return res.status(500).json({ error: 'Failed to submit deposit confirmation.' });
+    depositProofUpload.single('proof')(req, res, uploadErr => {
+        if (uploadErr) {
+            if (uploadErr.code === 'LIMIT_FILE_SIZE') {
+                return res.status(400).json({ error: 'The payment screenshot must be 5 MB or smaller.' });
             }
-            res.json({ success: true, message: `Deposit request submitted! Once approved by the administrator, $${depAmount} will reflect in your balance.` });
+            return res.status(400).json({ error: 'Upload a valid JPG, PNG, or WebP payment screenshot.' });
         }
-    );
+
+        const depAmount = Number(req.body.amount);
+        const walletAddress = typeof req.body.wallet_address === 'string' ? req.body.wallet_address.trim() : '';
+        if (!Number.isFinite(depAmount) || depAmount < MINIMUM_DEPOSIT || !walletAddress) {
+            return res.status(400).json({ error: `Deposits must be at least $${MINIMUM_DEPOSIT.toFixed(2)} and include a valid wallet address.` });
+        }
+        if (!req.file) {
+            return res.status(400).json({ error: 'A payment screenshot is required.' });
+        }
+
+        const extensionByType = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+        const proofFilename = `${crypto.randomBytes(24).toString('hex')}.${extensionByType[req.file.mimetype]}`;
+        const proofPath = path.join(proofUploadDir, proofFilename);
+        fs.writeFile(proofPath, req.file.buffer, writeErr => {
+            if (writeErr) {
+                return res.status(500).json({ error: 'Failed to save payment screenshot.' });
+            }
+
+            db.run(`INSERT INTO deposits
+                    (user_id, amount, wallet_address, proof_filename, proof_original_name, proof_mime_type, status)
+                    VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
+                [req.session.userId, depAmount, walletAddress, proofFilename, req.file.originalname, req.file.mimetype], function(err) {
+                    if (err) {
+                        return fs.unlink(proofPath, () => res.status(500).json({ error: 'Failed to submit deposit confirmation.' }));
+                    }
+                    res.json({ success: true, message: `Deposit request submitted! Once approved by the administrator, $${depAmount.toFixed(2)} will reflect in your balance.` });
+                }
+            );
+        });
+    });
 });
 
 // Change Password Endpoint
@@ -782,6 +818,27 @@ app.get('/api/admin/deposits', isAdmin, (req, res) => {
             return res.status(500).json({ error: 'Failed to retrieve deposits.' });
         }
         res.json({ success: true, deposits });
+    });
+});
+
+// Serve a deposit proof only to authenticated administrators.
+app.get('/api/admin/deposits/:id/proof', isAdmin, (req, res) => {
+    db.get(`SELECT proof_filename, proof_mime_type FROM deposits WHERE id = ?`, [req.params.id], (err, deposit) => {
+        if (err || !deposit || !deposit.proof_filename) {
+            return res.status(404).json({ error: 'Payment screenshot not found.' });
+        }
+        if (!/^[a-f0-9]{48}\.(jpg|png|webp)$/.test(deposit.proof_filename)) {
+            return res.status(404).json({ error: 'Payment screenshot not found.' });
+        }
+
+        const proofPath = path.join(proofUploadDir, deposit.proof_filename);
+        fs.access(proofPath, fs.constants.R_OK, accessErr => {
+            if (accessErr) {
+                return res.status(404).json({ error: 'Payment screenshot is no longer available.' });
+            }
+            res.type(deposit.proof_mime_type || path.extname(proofPath));
+            res.sendFile(proofPath);
+        });
     });
 });
 

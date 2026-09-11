@@ -101,22 +101,31 @@ document.addEventListener('DOMContentLoaded', () => {
             e.preventDefault();
             const amount = parseFloat(document.getElementById('deposit-amount').value);
             const wallet = document.getElementById('company-wallet-addr').value;
+            const proof = document.getElementById('deposit-proof').files[0];
 
-            if (isNaN(amount) || amount <= 0) {
-                showToast('Please enter a valid deposit amount.', 'warning');
+            if (isNaN(amount) || amount < 20) {
+                showToast('The minimum deposit is $20.00.', 'warning');
+                return;
+            }
+            if (!proof) {
+                showToast('Please upload your payment screenshot.', 'warning');
                 return;
             }
 
+            const formData = new FormData();
+            formData.append('amount', amount);
+            formData.append('wallet_address', wallet);
+            formData.append('proof', proof);
             fetch('/api/deposit/crypto', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ amount, wallet_address: wallet })
+                body: formData
             })
             .then(res => res.json())
             .then(data => {
                 if (data.success) {
                     showToast(data.message, 'success');
                     document.getElementById('deposit-amount').value = '';
+                    document.getElementById('deposit-proof').value = '';
                     
                     // Close modal
                     const modalEl = document.getElementById('depositModal');
@@ -173,16 +182,16 @@ function updateWithdrawalEligibility(earnings) {
     if (!eligibilityMessage || !confirmWithdrawBtn) return;
 
     const totalEarnings = Number(earnings) || 0;
-    const withdrawalUnlocked = totalEarnings >= 25;
+    const withdrawalUnlocked = totalEarnings >= 15;
     confirmWithdrawBtn.disabled = !withdrawalUnlocked;
 
     if (withdrawalUnlocked) {
         eligibilityMessage.className = 'alert alert-success';
         eligibilityMessage.textContent = 'You have unlocked withdrawals. You can request a withdrawal anytime your available balance covers the amount.';
     } else {
-        const remaining = (25 - totalEarnings).toFixed(2);
+        const remaining = (15 - totalEarnings).toFixed(2);
         eligibilityMessage.className = 'alert alert-info';
-        eligibilityMessage.textContent = `You are $${remaining} away from your first withdrawal. Earn $25.00 in yield to unlock withdrawals anytime.`;
+        eligibilityMessage.textContent = `You are $${remaining} away from your first withdrawal. Earn $15.00 in yield to unlock withdrawals anytime.`;
     }
 }
 

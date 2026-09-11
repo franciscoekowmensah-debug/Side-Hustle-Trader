@@ -28,7 +28,7 @@ function createTables() {
             avatar TEXT,
             nickname TEXT,
             tier_level TEXT DEFAULT 'Level 1',
-            balance REAL DEFAULT 5.0,
+            balance REAL DEFAULT 0.0,
             earnings REAL DEFAULT 0.0,
             invites_count INTEGER DEFAULT 0,
             is_admin INTEGER DEFAULT 0,
@@ -119,12 +119,23 @@ function createTables() {
         console.log('Database tables verified/created successfully.');
 
         db.all("PRAGMA table_info(deposits)", (err, info) => {
-            if (!err && info && !info.some(col => col.name === 'rejection_reason')) {
-                db.run(`ALTER TABLE deposits ADD COLUMN rejection_reason TEXT`, (alterErr) => {
-                    if (alterErr) {
-                        console.error('Error adding deposit rejection reason:', alterErr.message);
-                    }
-                });
+            if (!err && info) {
+                if (!info.some(col => col.name === 'rejection_reason')) {
+                    db.run(`ALTER TABLE deposits ADD COLUMN rejection_reason TEXT`, (alterErr) => {
+                        if (alterErr) {
+                            console.error('Error adding deposit rejection reason:', alterErr.message);
+                        }
+                    });
+                }
+                if (!info.some(col => col.name === 'proof_filename')) {
+                    db.run(`ALTER TABLE deposits ADD COLUMN proof_filename TEXT`);
+                }
+                if (!info.some(col => col.name === 'proof_original_name')) {
+                    db.run(`ALTER TABLE deposits ADD COLUMN proof_original_name TEXT`);
+                }
+                if (!info.some(col => col.name === 'proof_mime_type')) {
+                    db.run(`ALTER TABLE deposits ADD COLUMN proof_mime_type TEXT`);
+                }
             }
         });
 
