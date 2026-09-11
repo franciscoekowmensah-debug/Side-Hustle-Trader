@@ -1,37 +1,34 @@
-const nodemailer = require('nodemailer');
+const { Resend } = require('resend');
 
-const smtpUser = process.env.SMTP_USER;
-const smtpPassword = process.env.SMTP_PASSWORD;
-const mailFrom = process.env.MAIL_FROM || smtpUser;
-const smtpHost = process.env.SMTP_HOST || 'mail.privateemail.com';
-const smtpPort = Number(process.env.SMTP_PORT || 465);
-const smtpSecure = process.env.SMTP_SECURE !== 'false';
-
-const transporter = smtpUser && smtpPassword
-    ? nodemailer.createTransport({
-        host: smtpHost,
-        port: smtpPort,
-        secure: smtpSecure,
-        auth: {
-            user: smtpUser,
-            pass: smtpPassword
-        }
-    })
-    : null;
+const resendApiKey = process.env.RESEND_API_KEY;
+const mailFrom = process.env.MAIL_FROM;
+const resend = resendApiKey ? new Resend(resendApiKey) : null;
 
 let configurationWarningLogged = false;
 
-async function sendNotificationEmail({ to, title, message }) {
-    if (!transporter || !mailFrom) {
+async function sendEmail({ to, subject, text }) {
+    if (!resend || !mailFrom) {
         if (!configurationWarningLogged) {
-            console.warn('Notification email disabled: configure SMTP_USER, SMTP_PASSWORD, and MAIL_FROM.');
+            console.warn('Email disabled: configure RESEND_API_KEY and MAIL_FROM.');
             configurationWarningLogged = true;
         }
         return;
     }
 
-    await transporter.sendMail({
+    const { error } = await resend.emails.send({
         from: mailFrom,
+        to,
+        subject,
+        text
+    });
+
+    if (error) {
+        throw new Error(error.message || 'Resend failed to send the email.');
+    }
+}
+
+async function sendNotificationEmail({ to, title, message }) {
+    await sendEmail({
         to,
         subject: `Side Hustle Trader: ${title}`,
         text: `${title}\n\n${message}`
@@ -39,16 +36,7 @@ async function sendNotificationEmail({ to, title, message }) {
 }
 
 async function sendPasswordResetEmail({ to, resetUrl }) {
-    if (!transporter || !mailFrom) {
-        if (!configurationWarningLogged) {
-            console.warn('Password reset email disabled: configure SMTP_USER, SMTP_PASSWORD, and MAIL_FROM.');
-            configurationWarningLogged = true;
-        }
-        return;
-    }
-
-    await transporter.sendMail({
-        from: mailFrom,
+    await sendEmail({
         to,
         subject: 'Side Hustle Trader: Reset your password',
         text: `We received a request to reset your Side Hustle Trader password.\n\nUse this link within one hour to create a new password:\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`
