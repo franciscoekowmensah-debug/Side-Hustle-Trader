@@ -16,6 +16,7 @@ const FIRST_WITHDRAWAL_EARNINGS = 15;
 const MINIMUM_DEPOSIT = 20;
 const MAX_PROOF_SIZE = 5 * 1024 * 1024;
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
+const MAX_PLAN_YIELD_DAYS = 50;
 const proofUploadDir = path.join(__dirname, '..', 'side-hustle-trader-private', 'deposit-proofs');
 
 fs.mkdirSync(proofUploadDir, { recursive: true });
@@ -598,7 +599,7 @@ app.post('/api/invest', (req, res) => {
         return res.status(400).json({ error: 'Invalid investment details.' });
     }
     
-    // Each investment earns 5% daily indefinitely.
+    // Each investment earns 5% daily for 50 days, then expires.
     const dailyReturn = parseFloat((planAmount * plan.rate).toFixed(2));
 
     db.serialize(() => {
@@ -685,7 +686,7 @@ app.post('/api/withdraw', (req, res) => {
     });
 });
 
-// Daily yield simulation trigger (one 5% credit per investment per calendar day, indefinitely)
+// Daily yield simulation trigger (one 5% credit per investment per calendar day, capped at 50 days)
 app.post('/api/earnings/tick', (req, res) => {
     if (!req.session.userId) {
         return res.status(401).json({ error: 'Unauthorized.' });
@@ -724,8 +725,8 @@ app.post('/api/earnings/tick', (req, res) => {
                     const credit = Number(investment.daily_return);
                     db.run(`UPDATE investments
                             SET accrued_yield = accrued_yield + ?, yield_days = yield_days + 1, last_yield_date = ?
-                            WHERE id = ? AND (? OR last_yield_date IS NULL OR last_yield_date <> ?)`,
-                        [credit, today, investment.id, allowRepeatCheckIns ? 1 : 0, today], function(updateErr) {
+                            WHERE id = ? AND yield_days < ? AND (? OR last_yield_date IS NULL OR last_yield_date <> ?)`,
+                        [credit, today, investment.id, MAX_PLAN_YIELD_DAYS, allowRepeatCheckIns ? 1 : 0, today], function(updateErr) {
                             if (updateErr) {
                                 return db.run('ROLLBACK', () => res.status(500).json({ error: 'Simulation update failed.' }));
                             }

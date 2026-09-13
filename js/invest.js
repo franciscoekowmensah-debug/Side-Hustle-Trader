@@ -49,7 +49,7 @@ function showPlanDetails(planName, amount) {
                     </div>
                     <div class="modal-body">
                         <p id="plan-details-copy"></p>
-                        <div class="alert alert-info mb-0">Returns are credited once per day indefinitely while this investment remains active.</div>
+                        <div class="alert alert-info mb-0">Returns are credited once per day for 50 days, then the plan expires.</div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
@@ -61,7 +61,7 @@ function showPlanDetails(planName, amount) {
     }
 
     modal.querySelector('#plan-details-title').textContent = `${planName} Plan`;
-    modal.querySelector('#plan-details-copy').textContent = `Invest $${amount.toFixed(2)} and earn 5% per day: $${dailyReturn} every day, indefinitely.`;
+    modal.querySelector('#plan-details-copy').textContent = `Invest $${amount.toFixed(2)} and earn 5% per day: $${dailyReturn} every day for 50 days, then the plan expires.`;
     modal.querySelector('#confirm-plan-investment').onclick = () => investInPlan(planName, amount);
     const modalInstance = bootstrap.Modal.getInstance(modal) || new bootstrap.Modal(modal);
     modalInstance.show();
