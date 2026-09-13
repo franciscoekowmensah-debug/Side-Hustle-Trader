@@ -61,7 +61,7 @@ function showPlanDetails(planName, amount) {
     }
 
     modal.querySelector('#plan-details-title').textContent = `${planName} Plan`;
-    modal.querySelector('#plan-details-copy').textContent = `Invest $${amount.toFixed(2)} and earn 5% per day: $${dailyReturn} every day for 50 days, then the plan expires.`;
+    modal.querySelector('#plan-details-copy').textContent = `Invest $${amount.toFixed(2)} and earn 5% per day: $${dailyReturn} every day while this plan remains active.`;
     modal.querySelector('#confirm-plan-investment').onclick = () => investInPlan(planName, amount);
     const modalInstance = bootstrap.Modal.getInstance(modal) || new bootstrap.Modal(modal);
     modalInstance.show();
