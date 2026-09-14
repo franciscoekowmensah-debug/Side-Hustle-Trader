@@ -7,9 +7,16 @@ function escapeHtml(value) {
         .replace(/'/g, '&#039;');
 }
 
+let profileIsGhana = false;
+let profileDepositPaymentType = 'crypto';
+let profileUsdGhsRate = null;
+const PROFILE_FALLBACK_USD_GHS_RATE = 11.6;
+
 document.addEventListener('DOMContentLoaded', () => {
     loadProfileDetails();
     setupPaymentTypeToggle();
+    setupProfileCopyButton('profile-copy-mobile-money-number', 'profile-mobile-money-agent-number');
+    setupProfileScreenshotDropZones();
 
     // Copy Crypto Wallet Address
     const copyWalletBtn = document.getElementById('copy-wallet-btn');
@@ -71,6 +78,20 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    const saveMobileMoneyBtn = document.getElementById('mobile-money-save-btn');
+    if (saveMobileMoneyBtn) {
+        saveMobileMoneyBtn.addEventListener('click', event => {
+            event.preventDefault();
+            const phone = document.getElementById('mobile-money-number').value.trim();
+            const name = document.getElementById('mobile-money-name').value.trim();
+            if (!/^((\+?233)|0)\d{9}$/.test(phone.replace(/[\s-]/g, '')) || name.length < 2) {
+                showToast('Enter a valid Ghana mobile-money number and account name.', 'warning');
+                return;
+            }
+            savePaymentMethod({ method_type: 'mobile_money', provider: 'Ghana Mobile Money', account_number: phone, account_name: name });
+        });
+    }
+
     // Confirm Cryptocurrency Deposit ("I have paid")
     const cryptoConfirmBtn = document.getElementById('crypto-confirm-btn');
     if (cryptoConfirmBtn) {
@@ -91,6 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const formData = new FormData();
             formData.append('amount', amount);
+            formData.append('payment_type', 'crypto');
             formData.append('wallet_address', wallet);
             formData.append('proof', proof);
             fetch('/api/deposit/crypto', {
@@ -114,6 +136,18 @@ document.addEventListener('DOMContentLoaded', () => {
             });
         });
     }
+
+    const mobileMoneyConfirmBtn = document.getElementById('mobile-money-confirm-btn');
+    if (mobileMoneyConfirmBtn) {
+        mobileMoneyConfirmBtn.addEventListener('click', event => {
+            event.preventDefault();
+            submitProfileDeposit('mobile_money', 'mobile-money-amount', 'mobile-money-proof');
+        });
+    }
+
+    document.getElementById('profile-deposit-crypto-tab')?.addEventListener('click', () => setProfileDepositType('crypto'));
+    document.getElementById('profile-deposit-mobile-tab')?.addEventListener('click', () => setProfileDepositType('mobile_money'));
+    document.getElementById('mobile-money-amount')?.addEventListener('input', updateProfileFxSummary);
 
     const changePasswordForm = document.getElementById('profile-change-password-form');
     if (changePasswordForm) {
@@ -169,6 +203,137 @@ document.addEventListener('DOMContentLoaded', () => {
 function setupPaymentTypeToggle() {
     const cryptoFields = document.getElementById('crypto-fields');
     if (cryptoFields) cryptoFields.style.display = 'block';
+    const mobileFields = document.getElementById('mobile-money-fields');
+    if (mobileFields) mobileFields.hidden = !profileIsGhana;
+    const mobileTab = document.getElementById('profile-deposit-mobile-tab');
+    if (mobileTab) mobileTab.hidden = !profileIsGhana;
+}
+
+function setProfileDepositType(type) {
+    profileDepositPaymentType = type;
+    document.getElementById('profile-deposit-crypto-tab').classList.toggle('active', type === 'crypto');
+    document.getElementById('profile-deposit-mobile-tab').classList.toggle('active', type === 'mobile_money');
+    document.getElementById('profile-deposit-crypto-fields').hidden = type !== 'crypto';
+    document.getElementById('profile-deposit-mobile-fields').hidden = type !== 'mobile_money';
+    loadProfileUsdGhsRate();
+    updateProfileFxSummary();
+}
+
+function loadProfileUsdGhsRate() {
+    if (profileUsdGhsRate) return Promise.resolve(profileUsdGhsRate);
+    return fetch('/api/fx/usd-ghs')
+        .then(res => res.json().then(data => ({ ok: res.ok, data })))
+        .then(({ ok, data }) => {
+            if (!ok || !data.success) throw new Error(data.error || 'Rate unavailable');
+            profileUsdGhsRate = Number(data.rate);
+            updateProfileFxSummary();
+        })
+        .catch(() => {
+            profileUsdGhsRate = PROFILE_FALLBACK_USD_GHS_RATE;
+            const summary = document.getElementById('profile-deposit-fx-summary');
+            if (summary) summary.textContent = 'Estimated rate: $1 = GHS 11.60 (fallback rate).';
+        });
+}
+
+function updateProfileFxSummary() {
+    const summary = document.getElementById('profile-deposit-fx-summary');
+    if (!summary || profileDepositPaymentType !== 'mobile_money') return;
+    const amount = Number(document.getElementById('mobile-money-amount').value);
+    summary.textContent = profileUsdGhsRate && Number.isFinite(amount) && amount > 0
+        ? `Live rate: $1 = GHS ${profileUsdGhsRate.toFixed(2)}. You should send approximately GHS ${(amount * profileUsdGhsRate).toFixed(2)}.`
+        : profileUsdGhsRate ? `$1 = GHS ${profileUsdGhsRate.toFixed(2)}${profileUsdGhsRate === PROFILE_FALLBACK_USD_GHS_RATE ? ' (fallback rate)' : ''}` : 'Loading live USD/GHS rate...';
+}
+
+function submitProfileDeposit(paymentType, amountId, proofId) {
+    const amount = parseFloat(document.getElementById(amountId).value);
+    const proof = document.getElementById(proofId).files[0];
+    if (isNaN(amount) || amount < 20) {
+        showToast('The minimum deposit is $20.00.', 'warning');
+        return;
+    }
+    if (!proof) {
+        showToast('Please upload your payment screenshot.', 'warning');
+        return;
+    }
+
+    const formData = new FormData();
+    formData.append('amount', amount);
+    formData.append('payment_type', paymentType);
+    formData.append('wallet_address', '');
+    formData.append('mobile_money_number', '0207573548');
+    const depositRate = profileUsdGhsRate || PROFILE_FALLBACK_USD_GHS_RATE;
+    formData.append('exchange_rate', depositRate);
+    formData.append('amount_ghs', (amount * depositRate).toFixed(2));
+    formData.append('proof', proof);
+    fetch('/api/deposit/crypto', { method: 'POST', body: formData })
+        .then(res => res.json())
+        .then(data => {
+            if (!data.success) {
+                showToast(data.error || 'Failed to submit deposit confirmation.', 'error');
+                return;
+            }
+            showToast(data.message, 'success');
+            document.getElementById(amountId).value = '';
+            document.getElementById(proofId).value = '';
+            loadProfileDetails();
+        })
+        .catch(() => showToast('Failed to process mobile-money deposit.', 'error'));
+}
+
+function setupProfileCopyButton(buttonId, inputId) {
+    const button = document.getElementById(buttonId);
+    const input = document.getElementById(inputId);
+    if (!button || !input) return;
+    button.addEventListener('click', () => {
+        navigator.clipboard.writeText(input.value)
+            .then(() => showToast('Mobile money number copied to clipboard!', 'success'))
+            .catch(() => {
+                input.select();
+                showToast('Select and copy the mobile money number.', 'warning');
+            });
+    });
+}
+
+function setupProfileScreenshotDropZones() {
+    document.querySelectorAll('.screenshot-drop-zone').forEach(zone => {
+        const input = document.getElementById(zone.dataset.fileInput);
+        const browseButton = zone.querySelector('.screenshot-browse-button');
+        const fileName = zone.querySelector('.selected-file-name');
+        if (!input) return;
+
+        const setFile = file => {
+            if (!file) return;
+            const accepted = ['image/jpeg', 'image/png', 'image/webp'];
+            if (!accepted.includes(file.type) || file.size > 5 * 1024 * 1024) {
+                showToast('Upload a JPG, PNG, or WebP image up to 5 MB.', 'warning');
+                return;
+            }
+            const transfer = new DataTransfer();
+            transfer.items.add(file);
+            input.files = transfer.files;
+            if (fileName) fileName.textContent = file.name;
+        };
+
+        browseButton?.addEventListener('click', event => {
+            event.stopPropagation();
+            input.click();
+        });
+        input.addEventListener('change', () => setFile(input.files[0]));
+        zone.addEventListener('click', () => input.click());
+        zone.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') input.click();
+        });
+        zone.addEventListener('dragover', event => {
+            event.preventDefault();
+            zone.classList.add('border-primary', 'bg-light');
+        });
+        zone.addEventListener('dragleave', () => zone.classList.remove('border-primary', 'bg-light'));
+        zone.addEventListener('drop', event => {
+            event.preventDefault();
+            zone.classList.remove('border-primary', 'bg-light');
+            setFile(event.dataTransfer.files[0]);
+        });
+    });
 }
 
 function loadProfileDetails() {
@@ -177,6 +342,8 @@ function loadProfileDetails() {
         .then(data => {
             if (data.success) {
                 const user = data.user;
+                profileIsGhana = String(user.country || '').toUpperCase() === 'GH';
+                setupPaymentTypeToggle();
                 
                 // Populate Identity fields
                 document.getElementById('first-name').value = user.first_name || '';
@@ -237,6 +404,9 @@ function savePaymentMethod(payload) {
             if (payload.method_type === 'crypto') {
                 document.getElementById('crypto-wallet-address').value = '';
                 document.getElementById('crypto-wallet-name').value = '';
+            } else if (payload.method_type === 'mobile_money') {
+                document.getElementById('mobile-money-number').value = '';
+                document.getElementById('mobile-money-name').value = '';
             }
             loadProfileDetails();
         } else {
@@ -250,15 +420,17 @@ function renderPaymentMethods(methods) {
     const listDiv = document.getElementById('saved-payment-methods');
     if (!listDiv) return;
 
-    const cryptoMethods = (methods || []).filter(method => method.method_type === 'crypto');
-    if (cryptoMethods.length === 0) {
+    const savedMethods = (methods || []).filter(method => ['crypto', 'mobile_money'].includes(method.method_type));
+    if (savedMethods.length === 0) {
         listDiv.innerHTML = '<p class="text-muted">No saved payment methods yet.</p>';
         return;
     }
 
     let html = '<div class="list-group">';
-    cryptoMethods.forEach(method => {
-        const typeLabel = `Crypto wallet (${escapeHtml(method.provider)})`;
+    savedMethods.forEach(method => {
+        const typeLabel = method.method_type === 'mobile_money'
+            ? 'Mobile money account'
+            : `Crypto wallet (${escapeHtml(method.provider)})`;
         const detailsStr = `${escapeHtml(method.account_name)}: ${escapeHtml(method.account_number)}`;
         
         html += `
@@ -341,7 +513,7 @@ function renderWithdrawals(withdrawals) {
             <li class="list-group-item d-flex justify-content-between align-items-center">
                 <div>
                     <strong>Withdrew $${Number(w.amount).toFixed(2)}</strong><br>
-                    <span class="text-muted">Requested on ${dateStr} | Wallet: ${escapeHtml(w.wallet_address || 'Not provided')}</span>
+                    <span class="text-muted">Requested on ${dateStr} | ${escapeHtml(w.payment_type === 'mobile_money' ? 'Mobile Money' : 'Crypto')}: ${escapeHtml(w.payment_type === 'mobile_money' ? (w.recipient_phone || 'Not provided') : (w.wallet_address || 'Not provided'))}</span>
                 </div>
                 <span class="badge bg-info rounded-pill">${escapeHtml(String(w.status || 'pending').toUpperCase())}</span>
             </li>

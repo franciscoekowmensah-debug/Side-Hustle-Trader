@@ -257,17 +257,32 @@
                         <div id="withdrawal-eligibility-message" class="alert alert-info" role="status">
                             Your first withdrawal unlocks after you have earned $15.00 in yield. Keep growing your earnings and you will be ready to withdraw whenever you need.
                         </div>
+                        <div class="btn-group w-100 mb-3" role="group" aria-label="Withdrawal payment type">
+                            <button type="button" class="btn btn-outline-primary active" id="withdraw-crypto-tab">Crypto</button>
+                            <button type="button" class="btn btn-outline-primary" id="withdraw-mobile-tab" hidden>Mobile Money</button>
+                        </div>
                         <div class="mb-3">
                             <label class="form-label">Withdrawal Amount ($)</label>
                             <input type="number" id="withdraw-amount" class="form-control" placeholder="Enter amount" min="1">
                         </div>
-                        <div class="mb-3">
+                        <div class="mb-3" id="withdraw-crypto-fields">
                             <label class="form-label" for="withdraw-wallet">Crypto Wallet Address</label>
                             <input type="text" id="withdraw-wallet" class="form-control font-monospace" placeholder="Enter the wallet to receive USDT">
                             <select id="withdraw-saved-wallet" class="form-control mt-2">
                                 <option value="">Use a saved wallet</option>
                             </select>
                             <small class="text-muted"><a href="profile.html">Manage saved crypto wallets in your Profile.</a></small>
+                        </div>
+                        <div class="mb-3" id="withdraw-mobile-fields" hidden>
+                            <label class="form-label" for="withdraw-mobile-phone">Mobile Money Number</label>
+                            <input type="tel" id="withdraw-mobile-phone" class="form-control" placeholder="e.g. 0207573548">
+                            <label class="form-label mt-3" for="withdraw-mobile-name">Account Name</label>
+                            <input type="text" id="withdraw-mobile-name" class="form-control" placeholder="Name registered to the number">
+                            <select id="withdraw-saved-mobile" class="form-control mt-2">
+                                <option value="">Use a saved mobile-money account</option>
+                            </select>
+                            <div class="mt-3 p-2 bg-light rounded text-primary" id="withdraw-mobile-fx-summary">Enter a withdrawal amount to see the approximate Ghana cedi value.</div>
+                            <small class="text-muted"><a href="profile.html">Manage saved mobile-money accounts in your Profile.</a></small>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -287,7 +302,11 @@
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                     </div>
                     <div class="modal-body">
-                        <div class="alert alert-warning">
+                        <div class="btn-group w-100 mb-3" role="group" aria-label="Deposit payment type">
+                            <button type="button" class="btn btn-outline-primary active" id="deposit-crypto-tab">Crypto</button>
+                            <button type="button" class="btn btn-outline-primary" id="deposit-mobile-tab" hidden>Mobile Money</button>
+                        </div>
+                        <div class="alert alert-warning" id="deposit-crypto-fields">
                             <p class="mb-1"><strong>Deposit Wallet Address:</strong></p>
                             <div class="input-group mb-2">
                                 <input type="text" id="company-wallet-addr" class="form-control bg-light text-dark font-monospace" value="THKaz4HwcVjuxc3LH9JsQktgHKndyd3tuh" readonly>
@@ -295,14 +314,30 @@
                             </div>
                             <small class="text-dark">Send USDT (TRC-20) network token to this address. Fill in details below to confirm.</small>
                         </div>
+                        <div class="alert alert-info" id="deposit-mobile-fields" hidden>
+                            <p class="mb-1"><strong>Mobile Money Deposit</strong></p>
+                            <p class="mb-2">Send the cedi equivalent to our Ghana agent, <strong>Ms. Gladys Fianko</strong>.</p>
+                            <div class="input-group mb-2">
+                                <input type="text" id="mobile-money-agent-number" class="form-control bg-white text-dark font-monospace" value="0207573548" readonly>
+                                <button type="button" class="btn btn-outline-dark" id="copy-mobile-money-number">Copy number</button>
+                            </div>
+                            <small>Mobile-money deposits are reviewed manually before your USD balance is updated.</small>
+                        </div>
                         <div class="mb-3">
                             <label class="form-label">Amount ($ value to deposit)</label>
                             <input type="number" id="deposit-amount" class="form-control" placeholder="e.g. 500" min="20" step="0.01">
+                            <div id="deposit-fx-summary" class="form-text text-primary" hidden></div>
                         </div>
-                        <div class="mb-3">
+                        <div class="mb-3 screenshot-upload-group">
                             <label class="form-label" for="deposit-proof">Payment Screenshot</label>
-                            <input type="file" id="deposit-proof" class="form-control" accept="image/jpeg,image/png,image/webp">
-                            <small class="text-muted">Upload a JPG, PNG, or WebP screenshot, up to 5 MB.</small>
+                            <div class="screenshot-drop-zone border border-2 border-dashed rounded p-3 text-center" data-file-input="deposit-proof" tabindex="0">
+                                <i class="fas fa-cloud-upload-alt text-primary mb-2"></i>
+                                <p class="mb-1">Drag and drop your screenshot here</p>
+                                <button type="button" class="btn btn-outline-primary btn-sm screenshot-browse-button">Browse files</button>
+                                <small class="text-muted d-block mt-2">JPG, PNG, or WebP, up to 5 MB.</small>
+                                <small class="selected-file-name text-success d-block mt-1"></small>
+                            </div>
+                            <input type="file" id="deposit-proof" class="visually-hidden" accept="image/jpeg,image/png,image/webp">
                         </div>
                     </div>
                     <div class="modal-footer">

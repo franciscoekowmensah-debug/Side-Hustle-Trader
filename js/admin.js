@@ -254,7 +254,10 @@ function loadWithdrawals() {
 function withdrawalRow(withdrawal, pending) {
     const status = pending ? '<span class="badge bg-warning text-dark">Pending</span>' : '<span class="badge bg-success">Approved</span>';
     const actions = pending ? `<td class="text-end"><button class="btn btn-sm btn-success me-1" onclick="approveWithdrawal(${withdrawal.id})"><i class="fa fa-check"></i> Approve</button><button class="btn btn-sm btn-danger" onclick="rejectWithdrawal(${withdrawal.id})"><i class="fa fa-times"></i> Reject</button></td>` : '';
-    return `<tr><td>#${Number(withdrawal.id)}</td><td>${escapeHtml(withdrawal.user_name)}</td><td>${escapeHtml(withdrawal.user_email)}</td><td>$${Number(withdrawal.amount).toFixed(2)}</td><td><code>${escapeHtml(withdrawal.wallet_address)}</code></td><td>${escapeHtml(new Date(withdrawal.date_created).toLocaleString())}</td><td>${status}</td>${actions}</tr>`;
+    const destination = withdrawal.payment_type === 'mobile_money'
+        ? `Mobile Money: ${escapeHtml(withdrawal.recipient_phone || withdrawal.wallet_address)}${withdrawal.recipient_name ? ` (${escapeHtml(withdrawal.recipient_name)})` : ''}`
+        : `Crypto: ${escapeHtml(withdrawal.wallet_address)}`;
+    return `<tr><td>#${Number(withdrawal.id)}</td><td>${escapeHtml(withdrawal.user_name)}</td><td>${escapeHtml(withdrawal.user_email)}</td><td>$${Number(withdrawal.amount).toFixed(2)}</td><td>${destination}</td><td>${escapeHtml(new Date(withdrawal.date_created).toLocaleString())}</td><td>${status}</td>${actions}</tr>`;
 }
 
 function loadUsers() {
@@ -365,7 +368,7 @@ function loadDeposits() {
                         <td>${escapeHtml(deposit.user_name)}</td>
                         <td>${escapeHtml(deposit.user_email)}</td>
                         <td><strong>$${deposit.amount.toFixed(2)}</strong></td>
-                        <td><code>${escapeHtml(deposit.wallet_address)}</code></td>
+                        <td>${escapeHtml(deposit.payment_type === 'mobile_money' ? `Mobile Money: ${deposit.mobile_money_number || 'Ghana agent'}` : `Crypto: ${deposit.wallet_address}`)}</td>
                         <td>${proof}</td>
                         <td>${escapeHtml(formattedDate)}</td>
                         <td>${statusBadge}</td>

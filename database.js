@@ -69,6 +69,9 @@ function createTables() {
             user_id TEXT NOT NULL,
             amount REAL NOT NULL,
             wallet_address TEXT NOT NULL,
+            payment_type TEXT NOT NULL DEFAULT 'crypto',
+            recipient_name TEXT,
+            recipient_phone TEXT,
             status TEXT DEFAULT 'pending',
             rejection_reason TEXT,
             date_created DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -81,6 +84,10 @@ function createTables() {
             user_id TEXT NOT NULL,
             amount REAL NOT NULL,
             wallet_address TEXT NOT NULL,
+            payment_type TEXT NOT NULL DEFAULT 'crypto',
+            mobile_money_number TEXT,
+            exchange_rate REAL,
+            amount_ghs REAL,
             status TEXT DEFAULT 'pending',
             rejection_reason TEXT,
             date_created DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -131,6 +138,12 @@ function createTables() {
 
         db.all("PRAGMA table_info(deposits)", (err, info) => {
             if (!err && info) {
+                const needed = {
+                    payment_type: "TEXT NOT NULL DEFAULT 'crypto'",
+                    mobile_money_number: 'TEXT',
+                    exchange_rate: 'REAL',
+                    amount_ghs: 'REAL'
+                };
                 if (!info.some(col => col.name === 'rejection_reason')) {
                     db.run(`ALTER TABLE deposits ADD COLUMN rejection_reason TEXT`, (alterErr) => {
                         if (alterErr) {
@@ -147,6 +160,11 @@ function createTables() {
                 if (!info.some(col => col.name === 'proof_mime_type')) {
                     db.run(`ALTER TABLE deposits ADD COLUMN proof_mime_type TEXT`);
                 }
+                Object.entries(needed).forEach(([column, definition]) => {
+                    if (!info.some(col => col.name === column)) {
+                        db.run(`ALTER TABLE deposits ADD COLUMN ${column} ${definition}`);
+                    }
+                });
             }
         });
 
@@ -172,12 +190,22 @@ function createTables() {
 
         db.all("PRAGMA table_info(withdrawals)", (err, info) => {
             if (!err && info) {
+                const needed = {
+                    payment_type: "TEXT NOT NULL DEFAULT 'crypto'",
+                    recipient_name: 'TEXT',
+                    recipient_phone: 'TEXT'
+                };
                 if (!info.some(col => col.name === 'wallet_address')) {
                     db.run(`ALTER TABLE withdrawals ADD COLUMN wallet_address TEXT NOT NULL DEFAULT ''`);
                 }
                 if (!info.some(col => col.name === 'rejection_reason')) {
                     db.run(`ALTER TABLE withdrawals ADD COLUMN rejection_reason TEXT`);
                 }
+                Object.entries(needed).forEach(([column, definition]) => {
+                    if (!info.some(col => col.name === column)) {
+                        db.run(`ALTER TABLE withdrawals ADD COLUMN ${column} ${definition}`);
+                    }
+                });
             }
         });
 

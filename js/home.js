@@ -7,8 +7,19 @@ function escapeHtml(value) {
         .replace(/'/g, '&#039;');
 }
 
+let dashboardUser = null;
+let withdrawalPaymentType = 'crypto';
+let depositPaymentType = 'crypto';
+let usdGhsRate = null;
+let dashboardPaymentModesInitialized = false;
+const FALLBACK_USD_GHS_RATE = 11.6;
+
 document.addEventListener('DOMContentLoaded', () => {
     loadDashboardDetails();
+
+    setupDashboardPaymentModes();
+    setupCopyButton('copy-mobile-money-number', 'mobile-money-agent-number');
+    setupScreenshotDropZones();
 
     // Yield return simulation button
     const simulateYieldBtn = document.getElementById('simulate-yield-btn');
@@ -40,22 +51,30 @@ document.addEventListener('DOMContentLoaded', () => {
             const amount = parseFloat(document.getElementById('withdraw-amount').value);
             const walletInput = document.getElementById('withdraw-wallet');
             const savedWallet = document.getElementById('withdraw-saved-wallet').value;
+            const mobilePhone = document.getElementById('withdraw-mobile-phone');
+            const savedMobile = document.getElementById('withdraw-saved-mobile').value;
             const walletAddress = (walletInput.value.trim() || savedWallet).trim();
+            const recipientPhone = (mobilePhone.value.trim() || savedMobile).trim();
+            const recipientName = document.getElementById('withdraw-mobile-name').value.trim();
 
             if (isNaN(amount) || amount <= 0) {
                 showToast('Please enter a valid withdrawal amount.', 'warning');
                 return;
             }
 
-            if (walletAddress.length < 20) {
+            if (withdrawalPaymentType === 'crypto' && walletAddress.length < 20) {
                 showToast('Please enter or select a valid crypto wallet address.', 'warning');
+                return;
+            }
+            if (withdrawalPaymentType === 'mobile_money' && (!/^((\+?233)|0)\d{9}$/.test(recipientPhone.replace(/[\s-]/g, '')) || recipientName.length < 2)) {
+                showToast('Enter a valid Ghana mobile-money number and account name.', 'warning');
                 return;
             }
 
             fetch('/api/withdraw', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ amount, wallet_address: walletAddress })
+                body: JSON.stringify({ amount, payment_type: withdrawalPaymentType, wallet_address: walletAddress, recipient_phone: recipientPhone, recipient_name: recipientName })
             })
             .then(res => res.json())
             .then(data => {
@@ -64,6 +83,8 @@ document.addEventListener('DOMContentLoaded', () => {
                     // Reset input
                     document.getElementById('withdraw-amount').value = '';
                     document.getElementById('withdraw-wallet').value = '';
+                    document.getElementById('withdraw-mobile-phone').value = '';
+                    document.getElementById('withdraw-mobile-name').value = '';
                     
                     // Close bootstrap modal
                     const modalEl = document.getElementById('withdrawModal');
@@ -114,7 +135,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const formData = new FormData();
             formData.append('amount', amount);
-            formData.append('wallet_address', wallet);
+            formData.append('payment_type', depositPaymentType);
+            formData.append('wallet_address', depositPaymentType === 'crypto' ? wallet : '');
+            formData.append('mobile_money_number', depositPaymentType === 'mobile_money' ? '0207573548' : '');
+            const depositRate = usdGhsRate || FALLBACK_USD_GHS_RATE;
+            formData.append('exchange_rate', depositRate);
+            formData.append('amount_ghs', (amount * depositRate).toFixed(2));
             formData.append('proof', proof);
             fetch('/api/deposit/crypto', {
                 method: 'POST',
@@ -147,12 +173,154 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 });
 
+function setupDashboardPaymentModes() {
+    const userIsGhanaian = dashboardUser && String(dashboardUser.country || '').toUpperCase() === 'GH';
+    const withdrawMobileTab = document.getElementById('withdraw-mobile-tab');
+    const depositMobileTab = document.getElementById('deposit-mobile-tab');
+    if (withdrawMobileTab) withdrawMobileTab.hidden = !userIsGhanaian;
+    if (depositMobileTab) depositMobileTab.hidden = !userIsGhanaian;
+    if (dashboardPaymentModesInitialized) return;
+    dashboardPaymentModesInitialized = true;
+
+    document.getElementById('withdraw-crypto-tab')?.addEventListener('click', () => setWithdrawalPaymentType('crypto'));
+    document.getElementById('withdraw-mobile-tab')?.addEventListener('click', () => setWithdrawalPaymentType('mobile_money'));
+    document.getElementById('deposit-crypto-tab')?.addEventListener('click', () => setDepositPaymentType('crypto'));
+    document.getElementById('deposit-mobile-tab')?.addEventListener('click', () => setDepositPaymentType('mobile_money'));
+    document.getElementById('deposit-amount')?.addEventListener('input', updateDashboardFxSummary);
+    document.getElementById('withdraw-amount')?.addEventListener('input', updateWithdrawalFxSummary);
+    document.getElementById('withdraw-saved-mobile')?.addEventListener('change', event => {
+        const option = event.target.selectedOptions[0];
+        if (option?.dataset.name) document.getElementById('withdraw-mobile-name').value = option.dataset.name;
+        if (option?.value) document.getElementById('withdraw-mobile-phone').value = option.value;
+    });
+}
+
+function setWithdrawalPaymentType(type) {
+    withdrawalPaymentType = type;
+    document.getElementById('withdraw-crypto-tab').classList.toggle('active', type === 'crypto');
+    document.getElementById('withdraw-mobile-tab').classList.toggle('active', type === 'mobile_money');
+    document.getElementById('withdraw-crypto-fields').hidden = type !== 'crypto';
+    document.getElementById('withdraw-mobile-fields').hidden = type !== 'mobile_money';
+    if (type === 'mobile_money') {
+        loadUsdGhsRate();
+        updateWithdrawalFxSummary();
+    }
+}
+
+function setDepositPaymentType(type) {
+    depositPaymentType = type;
+    document.getElementById('deposit-crypto-tab').classList.toggle('active', type === 'crypto');
+    document.getElementById('deposit-mobile-tab').classList.toggle('active', type === 'mobile_money');
+    document.getElementById('deposit-crypto-fields').hidden = type !== 'crypto';
+    document.getElementById('deposit-mobile-fields').hidden = type !== 'mobile_money';
+    loadUsdGhsRate();
+    updateDashboardFxSummary();
+}
+
+function loadUsdGhsRate() {
+    if (usdGhsRate) return Promise.resolve(usdGhsRate);
+    return fetch('/api/fx/usd-ghs')
+        .then(res => res.json().then(data => ({ ok: res.ok, data })))
+        .then(({ ok, data }) => {
+            if (!ok || !data.success) throw new Error(data.error || 'Rate unavailable');
+            usdGhsRate = Number(data.rate);
+            updateDashboardFxSummary();
+            updateWithdrawalFxSummary();
+            return usdGhsRate;
+        })
+        .catch(() => {
+            usdGhsRate = FALLBACK_USD_GHS_RATE;
+            const summary = document.getElementById('deposit-fx-summary');
+            if (summary) { summary.hidden = false; summary.textContent = 'Estimated rate: $1 = GHS 11.60 (fallback rate).'; }
+            updateWithdrawalFxSummary();
+            return usdGhsRate;
+        });
+}
+
+function updateDashboardFxSummary() {
+    const summary = document.getElementById('deposit-fx-summary');
+    if (!summary || depositPaymentType !== 'mobile_money') return;
+    const amount = Number(document.getElementById('deposit-amount').value);
+    summary.hidden = false;
+    summary.textContent = usdGhsRate && Number.isFinite(amount) && amount > 0
+        ? `Live rate: $1 = GHS ${usdGhsRate.toFixed(2)}. You should send approximately GHS ${(amount * usdGhsRate).toFixed(2)}.`
+        : usdGhsRate ? `$1 = GHS ${usdGhsRate.toFixed(2)}${usdGhsRate === FALLBACK_USD_GHS_RATE ? ' (fallback rate)' : ''}` : 'Loading live USD/GHS rate...';
+}
+
+function updateWithdrawalFxSummary() {
+    const summary = document.getElementById('withdraw-mobile-fx-summary');
+    if (!summary || withdrawalPaymentType !== 'mobile_money') return;
+    const amount = Number(document.getElementById('withdraw-amount').value);
+    const rate = usdGhsRate || FALLBACK_USD_GHS_RATE;
+    summary.textContent = Number.isFinite(amount) && amount > 0
+        ? `Estimated amount: GHS ${(amount * rate).toFixed(2)} at $1 = GHS ${rate.toFixed(2)}${rate === FALLBACK_USD_GHS_RATE ? ' (fallback rate)' : ''}.`
+        : `Enter a withdrawal amount to see the approximate Ghana cedi value at $1 = GHS ${rate.toFixed(2)}.`;
+}
+
+function setupCopyButton(buttonId, inputId) {
+    const button = document.getElementById(buttonId);
+    const input = document.getElementById(inputId);
+    if (!button || !input) return;
+    button.addEventListener('click', () => {
+        navigator.clipboard.writeText(input.value)
+            .then(() => showToast('Mobile money number copied to clipboard!', 'success'))
+            .catch(() => {
+                input.select();
+                showToast('Select and copy the mobile money number.', 'warning');
+            });
+    });
+}
+
+function setupScreenshotDropZones() {
+    document.querySelectorAll('.screenshot-drop-zone').forEach(zone => {
+        const input = document.getElementById(zone.dataset.fileInput);
+        const browseButton = zone.querySelector('.screenshot-browse-button');
+        const fileName = zone.querySelector('.selected-file-name');
+        if (!input) return;
+
+        const setFile = file => {
+            if (!file) return;
+            const accepted = ['image/jpeg', 'image/png', 'image/webp'];
+            if (!accepted.includes(file.type) || file.size > 5 * 1024 * 1024) {
+                showToast('Upload a JPG, PNG, or WebP image up to 5 MB.', 'warning');
+                return;
+            }
+            const transfer = new DataTransfer();
+            transfer.items.add(file);
+            input.files = transfer.files;
+            if (fileName) fileName.textContent = file.name;
+        };
+
+        browseButton?.addEventListener('click', event => {
+            event.stopPropagation();
+            input.click();
+        });
+        input.addEventListener('change', () => setFile(input.files[0]));
+        zone.addEventListener('click', () => input.click());
+        zone.addEventListener('keydown', event => {
+            if (event.key === 'Enter' || event.key === ' ') input.click();
+        });
+        zone.addEventListener('dragover', event => {
+            event.preventDefault();
+            zone.classList.add('border-primary', 'bg-light');
+        });
+        zone.addEventListener('dragleave', () => zone.classList.remove('border-primary', 'bg-light'));
+        zone.addEventListener('drop', event => {
+            event.preventDefault();
+            zone.classList.remove('border-primary', 'bg-light');
+            setFile(event.dataTransfer.files[0]);
+        });
+    });
+}
+
 function loadDashboardDetails() {
     fetch('/api/auth/me')
         .then(res => res.json())
         .then(data => {
             if (data.success) {
                 const user = data.user;
+                dashboardUser = user;
+                setupDashboardPaymentModes();
                 
                 // Update text displays
                 document.getElementById('user-balance').textContent = user.balance.toFixed(2);
@@ -223,8 +391,9 @@ function renderWithdrawalHistory(withdrawals) {
         <div class="text-truncate min-vw-0 w-100 me-2">
             <strong>$${Number(withdrawal.amount).toFixed(2)}</strong><br>
             <small class="text-muted d-block text-truncate">
-                ${new Date(withdrawal.date_created).toLocaleDateString()} | 
-                <span class="text-break">${withdrawal.wallet_address || 'Wallet unavailable'}</span>
+                ${new Date(withdrawal.date_created).toLocaleDateString()} |
+                ${escapeHtml(withdrawal.payment_type === 'mobile_money' ? 'Mobile Money' : 'Crypto')} |
+                <span class="text-break">${escapeHtml(withdrawal.payment_type === 'mobile_money' ? (withdrawal.recipient_phone || 'Number unavailable') : (withdrawal.wallet_address || 'Wallet unavailable'))}</span>
             </small>
         </div>
             <span class="badge flex-shrink-0 ${withdrawal.status === 'completed' ? 'bg-success' : withdrawal.status === 'rejected' ? 'bg-danger' : 'bg-warning text-dark'}">
@@ -251,6 +420,18 @@ function populateWithdrawalMethods(methods) {
             option.textContent = `${method.account_name} (${method.account_number})`;
             selectEl.appendChild(option);
         });
+
+        const mobileSelect = document.getElementById('withdraw-saved-mobile');
+        if (mobileSelect) {
+            mobileSelect.innerHTML = '<option value="">Use a saved mobile-money account</option>';
+            methods.filter(method => method.method_type === 'mobile_money').forEach(method => {
+                const option = document.createElement('option');
+                option.value = method.account_number;
+                option.dataset.name = method.account_name;
+                option.textContent = `${method.account_name} (${method.account_number})`;
+                mobileSelect.appendChild(option);
+            });
+        }
 
         // Restore selection if still valid
         selectEl.value = currentVal;

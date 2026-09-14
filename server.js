@@ -17,6 +17,22 @@ const MINIMUM_DEPOSIT = 20;
 const MAX_PROOF_SIZE = 5 * 1024 * 1024;
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
 const MAX_PLAN_YIELD_DAYS = 50;
+const FX_CACHE_TTL_MS = 10 * 60 * 1000;
+const FX_PROVIDER_URL = process.env.FX_PROVIDER_URL || 'https://open.er-api.com/v6/latest/USD';
+let usdGhsRateCache = { rate: null, fetchedAt: 0 };
+const MOBILE_MONEY_AGENT_NAME = 'Ms. Gladys Fianko';
+const MOBILE_MONEY_AGENT_NUMBER = '0207573548';
+
+function normalizeGhanaPhone(value) {
+    const digits = String(value || '').replace(/[\s-]/g, '');
+    if (/^\+233\d{9}$/.test(digits)) return `0${digits.slice(4)}`;
+    if (/^233\d{9}$/.test(digits)) return `0${digits.slice(3)}`;
+    return /^0\d{9}$/.test(digits) ? digits : '';
+}
+
+function isGhanaUser(user) {
+    return user && String(user.country || '').toUpperCase() === 'GH';
+}
 const proofUploadDir = path.join(__dirname, '..', 'side-hustle-trader-private', 'deposit-proofs');
 
 fs.mkdirSync(proofUploadDir, { recursive: true });
@@ -358,6 +374,30 @@ app.get('/api/auth/me', (req, res) => {
     });
 });
 
+// Return a cached USD/GHS rate for mobile-money deposit guidance.
+app.get('/api/fx/usd-ghs', async (req, res) => {
+    const now = Date.now();
+    if (usdGhsRateCache.rate && now - usdGhsRateCache.fetchedAt < FX_CACHE_TTL_MS) {
+        return res.json({ success: true, rate: usdGhsRateCache.rate, fetched_at: usdGhsRateCache.fetchedAt });
+    }
+
+    try {
+        const response = await fetch(FX_PROVIDER_URL, { signal: AbortSignal.timeout(5000) });
+        if (!response.ok) throw new Error(`FX provider returned ${response.status}`);
+        const data = await response.json();
+        const rate = Number(data?.rates?.GHS);
+        if (!Number.isFinite(rate) || rate <= 0) throw new Error('FX provider returned an invalid GHS rate');
+        usdGhsRateCache = { rate, fetchedAt: now };
+        res.json({ success: true, rate, fetched_at: now });
+    } catch (err) {
+        console.error('USD/GHS rate lookup failed:', err.message);
+        if (usdGhsRateCache.rate) {
+            return res.json({ success: true, rate: usdGhsRateCache.rate, fetched_at: usdGhsRateCache.fetchedAt, stale: true });
+        }
+        res.status(503).json({ error: 'The live USD/GHS exchange rate is temporarily unavailable.' });
+    }
+});
+
 // User notifications
 app.get('/api/notifications', (req, res) => {
     if (!req.session.userId) {
@@ -551,21 +591,28 @@ app.post('/api/payment/save', (req, res) => {
     }
     
     const { method_type, provider, account_number, account_name, expiry_date, cvv } = req.body;
-
-    if (method_type !== 'crypto') {
-        return res.status(400).json({ error: 'Only cryptocurrency wallets are supported.' });
-    }
-    
     if (!method_type || !provider || !account_number || !account_name) {
         return res.status(400).json({ error: 'All primary payment method fields are required.' });
     }
-    
-    const sql = `INSERT INTO payment_methods (user_id, method_type, provider, account_number, account_name, expiry_date, cvv) VALUES (?, ?, ?, ?, ?, ?, ?)`;
-    db.run(sql, [req.session.userId, method_type, provider, account_number, account_name, expiry_date || null, cvv || null], function(err) {
-        if (err) {
-            return res.status(500).json({ error: 'Failed to save payment option.' });
+
+    db.get(`SELECT country FROM users WHERE id = ?`, [req.session.userId], (userErr, user) => {
+        if (userErr || !user) return res.status(500).json({ error: 'Failed to retrieve user.' });
+        if (!['crypto', 'mobile_money'].includes(method_type)) {
+            return res.status(400).json({ error: 'Unsupported payment method.' });
         }
-        res.json({ success: true, id: this.lastID, message: 'Payment option saved successfully!' });
+        if (method_type === 'crypto' && String(account_number).trim().length < 20) {
+            return res.status(400).json({ error: 'Please enter a valid crypto wallet address.' });
+        }
+        if (method_type === 'mobile_money') {
+            if (!isGhanaUser(user)) return res.status(403).json({ error: 'Mobile money is available to Ghana users only.' });
+            if (!normalizeGhanaPhone(account_number)) return res.status(400).json({ error: 'Enter a valid Ghana mobile-money number.' });
+        }
+
+        const sql = `INSERT INTO payment_methods (user_id, method_type, provider, account_number, account_name, expiry_date, cvv) VALUES (?, ?, ?, ?, ?, ?, ?)`;
+        db.run(sql, [req.session.userId, method_type, provider, method_type === 'mobile_money' ? normalizeGhanaPhone(account_number) : String(account_number).trim(), String(account_name).trim(), expiry_date || null, cvv || null], function(err) {
+            if (err) return res.status(500).json({ error: 'Failed to save payment option.' });
+            res.json({ success: true, id: this.lastID, message: 'Payment option saved successfully!' });
+        });
     });
 });
 
@@ -632,27 +679,27 @@ app.post('/api/invest', (req, res) => {
     });
 });
 
-// Request a crypto withdrawal for administrator approval.
+// Request a crypto or Ghana mobile-money withdrawal for administrator approval.
 app.post('/api/withdraw', (req, res) => {
     if (!req.session.userId) {
         return res.status(401).json({ error: 'Unauthorized.' });
     }
     
-    const { amount, wallet_address } = req.body;
+    const { amount, payment_type = 'crypto', wallet_address, recipient_name, recipient_phone } = req.body;
     const withdrawAmount = parseFloat(amount);
     const walletAddress = typeof wallet_address === 'string' ? wallet_address.trim() : '';
-    
-    if (isNaN(withdrawAmount) || withdrawAmount <= 0 || walletAddress.length < 20) {
-        return res.status(400).json({ error: 'Enter a valid amount and crypto wallet address.' });
+
+    if (isNaN(withdrawAmount) || withdrawAmount <= 0 || !['crypto', 'mobile_money'].includes(payment_type)) {
+        return res.status(400).json({ error: 'Enter a valid withdrawal amount and payment option.' });
     }
-    
+
     db.serialize(() => {
         db.run('BEGIN IMMEDIATE TRANSACTION', beginErr => {
             if (beginErr) {
                 return res.status(500).json({ error: 'Failed to start withdrawal request.' });
             }
 
-            db.get(`SELECT balance, earnings FROM users WHERE id = ?`, [req.session.userId], (err, user) => {
+            db.get(`SELECT balance, earnings, country FROM users WHERE id = ?`, [req.session.userId], (err, user) => {
                 if (err || !user) {
                     return db.run('ROLLBACK', () => res.status(500).json({ error: 'Failed to retrieve user.' }));
                 }
@@ -661,14 +708,22 @@ app.post('/api/withdraw', (req, res) => {
                     return db.run('ROLLBACK', () => res.status(400).json({ error: `Earn $${FIRST_WITHDRAWAL_EARNINGS.toFixed(2)} in yield to unlock withdrawals.` }));
                 }
 
+                const normalizedPhone = normalizeGhanaPhone(recipient_phone);
+                if (payment_type === 'crypto' && walletAddress.length < 20) {
+                    return db.run('ROLLBACK', () => res.status(400).json({ error: 'Enter a valid crypto wallet address.' }));
+                }
+                if (payment_type === 'mobile_money' && (!isGhanaUser(user) || !normalizedPhone || String(recipient_name || '').trim().length < 2)) {
+                    return db.run('ROLLBACK', () => res.status(400).json({ error: 'Ghana mobile-money withdrawals require a valid phone number and account name.' }));
+                }
+
                 db.run(`UPDATE users SET balance = balance - ? WHERE id = ? AND balance >= ?`,
                     [withdrawAmount, req.session.userId, withdrawAmount], function(balanceErr) {
                         if (balanceErr || this.changes !== 1) {
                             return db.run('ROLLBACK', () => res.status(400).json({ error: 'Withdrawal amount exceeds your available balance.' }));
                         }
 
-                        db.run(`INSERT INTO withdrawals (user_id, amount, wallet_address, status) VALUES (?, ?, ?, 'pending')`,
-                            [req.session.userId, withdrawAmount, walletAddress], function(insertErr) {
+                        db.run(`INSERT INTO withdrawals (user_id, amount, wallet_address, payment_type, recipient_name, recipient_phone, status) VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
+                            [req.session.userId, withdrawAmount, payment_type === 'crypto' ? walletAddress : normalizedPhone, payment_type, payment_type === 'mobile_money' ? String(recipient_name).trim() : null, payment_type === 'mobile_money' ? normalizedPhone : null], function(insertErr) {
                                 if (insertErr) {
                                     return db.run('ROLLBACK', () => res.status(500).json({ error: 'Failed to create withdrawal request.' }));
                                 }
@@ -677,7 +732,8 @@ app.post('/api/withdraw', (req, res) => {
                                     if (commitErr) {
                                         return db.run('ROLLBACK', () => res.status(500).json({ error: 'Failed to create withdrawal request.' }));
                                     }
-                                    res.json({ success: true, message: `Withdrawal request submitted for $${withdrawAmount}. It is awaiting administrator approval.` });
+                                    const methodLabel = payment_type === 'mobile_money' ? 'mobile-money' : 'crypto';
+                                    res.json({ success: true, message: `${methodLabel[0].toUpperCase()}${methodLabel.slice(1)} withdrawal request submitted for $${withdrawAmount}. It is awaiting administrator approval.` });
                                 });
                             });
                     });
@@ -749,7 +805,7 @@ app.post('/api/earnings/tick', (req, res) => {
     });
 });
 
-// Crypto Deposit Confirmation ("I have paid")
+// Deposit Confirmation ("I have paid")
 app.post('/api/deposit/crypto', (req, res, next) => {
     if (!req.session.userId) {
         return res.status(401).json({ error: 'Unauthorized.' });
@@ -763,32 +819,42 @@ app.post('/api/deposit/crypto', (req, res, next) => {
         }
 
         const depAmount = Number(req.body.amount);
+        const paymentType = req.body.payment_type === 'mobile_money' ? 'mobile_money' : 'crypto';
         const walletAddress = typeof req.body.wallet_address === 'string' ? req.body.wallet_address.trim() : '';
-        if (!Number.isFinite(depAmount) || depAmount < MINIMUM_DEPOSIT || !walletAddress) {
-            return res.status(400).json({ error: `Deposits must be at least $${MINIMUM_DEPOSIT.toFixed(2)} and include a valid wallet address.` });
-        }
+        const mobileMoneyNumber = normalizeGhanaPhone(req.body.mobile_money_number);
+        const exchangeRate = Number(req.body.exchange_rate);
+        const amountGhs = Number(req.body.amount_ghs);
         if (!req.file) {
             return res.status(400).json({ error: 'A payment screenshot is required.' });
         }
 
-        const extensionByType = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
-        const proofFilename = `${crypto.randomBytes(24).toString('hex')}.${extensionByType[req.file.mimetype]}`;
-        const proofPath = path.join(proofUploadDir, proofFilename);
-        fs.writeFile(proofPath, req.file.buffer, writeErr => {
-            if (writeErr) {
-                return res.status(500).json({ error: 'Failed to save payment screenshot.' });
+        db.get(`SELECT country FROM users WHERE id = ?`, [req.session.userId], (userErr, user) => {
+            if (userErr || !user) return res.status(500).json({ error: 'Failed to retrieve user.' });
+            if (!Number.isFinite(depAmount) || depAmount < MINIMUM_DEPOSIT) {
+                return res.status(400).json({ error: `Deposits must be at least $${MINIMUM_DEPOSIT.toFixed(2)}.` });
+            }
+            if (paymentType === 'crypto' && !walletAddress) {
+                return res.status(400).json({ error: 'A valid crypto wallet address is required.' });
+            }
+            if (paymentType === 'mobile_money' && (!isGhanaUser(user) || !mobileMoneyNumber)) {
+                return res.status(400).json({ error: 'Mobile-money deposits are available to Ghana users with a valid number only.' });
             }
 
-            db.run(`INSERT INTO deposits
-                    (user_id, amount, wallet_address, proof_filename, proof_original_name, proof_mime_type, status)
-                    VALUES (?, ?, ?, ?, ?, ?, 'pending')`,
-                [req.session.userId, depAmount, walletAddress, proofFilename, req.file.originalname, req.file.mimetype], function(err) {
-                    if (err) {
-                        return fs.unlink(proofPath, () => res.status(500).json({ error: 'Failed to submit deposit confirmation.' }));
+            const extensionByType = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
+            const proofFilename = `${crypto.randomBytes(24).toString('hex')}.${extensionByType[req.file.mimetype]}`;
+            const proofPath = path.join(proofUploadDir, proofFilename);
+            fs.writeFile(proofPath, req.file.buffer, writeErr => {
+                if (writeErr) return res.status(500).json({ error: 'Failed to save payment screenshot.' });
+
+                db.run(`INSERT INTO deposits
+                        (user_id, amount, wallet_address, payment_type, mobile_money_number, exchange_rate, amount_ghs, proof_filename, proof_original_name, proof_mime_type, status)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+                    [req.session.userId, depAmount, paymentType === 'mobile_money' ? MOBILE_MONEY_AGENT_NUMBER : walletAddress, paymentType, paymentType === 'mobile_money' ? mobileMoneyNumber : null, Number.isFinite(exchangeRate) ? exchangeRate : null, Number.isFinite(amountGhs) ? amountGhs : null, proofFilename, req.file.originalname, req.file.mimetype], function(err) {
+                        if (err) return fs.unlink(proofPath, () => res.status(500).json({ error: 'Failed to submit deposit confirmation.' }));
+                        res.json({ success: true, message: `Deposit request submitted! Once approved by the administrator, $${depAmount.toFixed(2)} will reflect in your balance.` });
                     }
-                    res.json({ success: true, message: `Deposit request submitted! Once approved by the administrator, $${depAmount.toFixed(2)} will reflect in your balance.` });
-                }
-            );
+                );
+            });
         });
     });
 });
