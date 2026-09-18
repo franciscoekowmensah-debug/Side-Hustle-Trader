@@ -199,6 +199,41 @@
                 
                 <!-- Users Tab Pane -->
                 <div class="tab-pane fade show active" id="users-pane" role="tabpanel" aria-labelledby="users-tab" tabindex="0">
+                    <div class="card border-0 shadow-sm mb-4">
+                        <div class="card-header bg-dark text-white py-3">
+                            <h5 class="mb-0 text-white"><i class="fa fa-paper-plane me-2"></i>Send User Message</h5>
+                        </div>
+                        <div class="card-body p-4">
+                            <form id="admin-notification-form">
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label for="admin-notification-recipient" class="form-label">Recipient</label>
+                                        <select id="admin-notification-recipient" class="form-select" required>
+                                            <option value="all">All users</option>
+                                            <option value="user">One user</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-8" id="admin-notification-user-group" hidden>
+                                        <label for="admin-notification-user" class="form-label">User</label>
+                                        <select id="admin-notification-user" class="form-select">
+                                            <option value="">Select a user</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-12">
+                                        <label for="admin-notification-title" class="form-label">Title</label>
+                                        <input type="text" id="admin-notification-title" class="form-control" maxlength="120" required>
+                                    </div>
+                                    <div class="col-12">
+                                        <label for="admin-notification-message" class="form-label">Message</label>
+                                        <textarea id="admin-notification-message" class="form-control" rows="4" maxlength="5000" required></textarea>
+                                    </div>
+                                    <div class="col-12 text-end">
+                                        <button type="submit" class="btn btn-primary" id="admin-notification-submit"><i class="fa fa-paper-plane me-2"></i>Send Message</button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
                     <div class="card border-0 shadow-sm">
                         <div class="card-header bg-primary text-white d-flex align-items-center justify-content-between py-3">
                             <h5 class="mb-0 text-white"><i class="fa fa-users me-2"></i>Registered Users</h5>

@@ -194,6 +194,14 @@ app.post('/api/auth/register', (req, res) => {
                     db.run(`UPDATE users SET referrer_id = NULL WHERE id = ?`, [userId]);
                 }
 
+                const welcomeTitle = 'Welcome to Side Hustle Trader';
+                const welcomeMessage = 'Your account is ready. Complete your profile and explore the platform to get started.';
+                createNotification(userId, 'welcome', welcomeTitle, welcomeMessage, notificationErr => {
+                    if (notificationErr) {
+                        console.error(`Failed to create welcome notification for user ${userId}:`, notificationErr.message);
+                    }
+                });
+
                 res.json({ success: true, message: 'Registration successful!' });
             });
             });
@@ -556,6 +564,63 @@ app.post('/api/admin/support/:id/reply', isAdmin, (req, res) => {
 
             res.json({ success: true, message: 'Reply sent successfully.' });
         });
+    });
+});
+
+// Send an inbox notification to one user or all non-admin users.
+app.post('/api/admin/notifications', isAdmin, (req, res) => {
+    const recipient = typeof req.body.recipient === 'string' ? req.body.recipient.trim() : '';
+    const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+    const message = typeof req.body.message === 'string' ? req.body.message.trim() : '';
+
+    if (!['all', 'user'].includes(recipient) || !title || !message) {
+        return res.status(400).json({ error: 'Choose a recipient and provide a title and message.' });
+    }
+    if (title.length > 120 || message.length > 5000) {
+        return res.status(400).json({ error: 'The title must be 120 characters or fewer and the message 5,000 characters or fewer.' });
+    }
+
+    const sendToUsers = users => {
+        if (!users.length) {
+            return res.status(404).json({ error: 'No matching users were found.' });
+        }
+
+        let remaining = users.length;
+        let failed = 0;
+        users.forEach(user => {
+            createNotification(user.id, 'admin_message', title, message, notificationErr => {
+                if (notificationErr) failed += 1;
+                remaining -= 1;
+                if (remaining !== 0) return;
+
+                if (failed === users.length) {
+                    return res.status(500).json({ error: 'Failed to create the notifications.' });
+                }
+                res.json({
+                    success: true,
+                    sent: users.length - failed,
+                    failed,
+                    message: `Message sent to ${users.length - failed} user${users.length - failed === 1 ? '' : 's'}.`
+                });
+            });
+        });
+    };
+
+    if (recipient === 'all') {
+        return db.all(`SELECT id FROM users WHERE is_admin = 0`, (err, users) => {
+            if (err) return res.status(500).json({ error: 'Failed to retrieve recipients.' });
+            sendToUsers(users || []);
+        });
+    }
+
+    const userId = typeof req.body.user_id === 'string' ? req.body.user_id.trim() : '';
+    if (!userId) {
+        return res.status(400).json({ error: 'Select a user to receive the message.' });
+    }
+    db.get(`SELECT id FROM users WHERE id = ?`, [userId], (err, user) => {
+        if (err) return res.status(500).json({ error: 'Failed to retrieve the recipient.' });
+        if (!user) return res.status(404).json({ error: 'User not found.' });
+        sendToUsers([user]);
     });
 });
 

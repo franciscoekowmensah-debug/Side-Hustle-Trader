@@ -71,6 +71,14 @@ document.addEventListener('DOMContentLoaded', () => {
     if (clearSupportMessagesButton) {
         clearSupportMessagesButton.addEventListener('click', clearSupportMessages);
     }
+
+    const notificationForm = document.getElementById('admin-notification-form');
+    const notificationRecipient = document.getElementById('admin-notification-recipient');
+    if (notificationForm && notificationRecipient) {
+        notificationRecipient.addEventListener('change', updateNotificationRecipientVisibility);
+        notificationForm.addEventListener('submit', sendAdminNotification);
+        updateNotificationRecipientVisibility();
+    }
 });
 
 function loadDashboardData() {
@@ -272,6 +280,7 @@ function loadUsers() {
 
             const users = data.users;
             document.getElementById('stat-total-users').innerText = users.length;
+            populateNotificationUsers(users);
 
             if (users.length === 0) {
                 tableBody.innerHTML = `<tr><td colspan="8" class="text-center">No registered users found.</td></tr>`;
@@ -309,6 +318,76 @@ function loadUsers() {
         .catch(err => {
             console.error(err);
             tableBody.innerHTML = `<tr><td colspan="8" class="text-center text-danger">Error retrieving user list.</td></tr>`;
+        });
+}
+
+function populateNotificationUsers(users) {
+    const select = document.getElementById('admin-notification-user');
+    if (!select) return;
+
+    select.innerHTML = '<option value="">Select a user</option>';
+    users.filter(user => !user.is_admin).forEach(user => {
+        const option = document.createElement('option');
+        option.value = user.id;
+        option.textContent = `${user.name} (${user.email})`;
+        select.appendChild(option);
+    });
+}
+
+function updateNotificationRecipientVisibility() {
+    const recipient = document.getElementById('admin-notification-recipient');
+    const userGroup = document.getElementById('admin-notification-user-group');
+    const userSelect = document.getElementById('admin-notification-user');
+    if (!recipient || !userGroup || !userSelect) return;
+
+    const isIndividual = recipient.value === 'user';
+    userGroup.hidden = !isIndividual;
+    userSelect.required = isIndividual;
+    if (!isIndividual) userSelect.value = '';
+}
+
+function sendAdminNotification(event) {
+    event.preventDefault();
+
+    const form = event.currentTarget;
+    const submitButton = document.getElementById('admin-notification-submit');
+    const recipient = document.getElementById('admin-notification-recipient').value;
+    const userId = document.getElementById('admin-notification-user').value;
+    const title = document.getElementById('admin-notification-title').value.trim();
+    const message = document.getElementById('admin-notification-message').value.trim();
+
+    if (recipient === 'user' && !userId) {
+        showToast('Select a user to receive the message.', 'warning');
+        return;
+    }
+    if (!title || !message) {
+        showToast('A title and message are required.', 'warning');
+        return;
+    }
+
+    submitButton.disabled = true;
+    fetch('/api/admin/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ recipient, user_id: userId, title, message })
+    })
+        .then(res => res.json())
+        .then(data => {
+            if (!data.success) {
+                showToast(data.error || 'Failed to send message.', 'error');
+                return;
+            }
+
+            showToast(data.message, 'success');
+            form.reset();
+            updateNotificationRecipientVisibility();
+        })
+        .catch(err => {
+            console.error(err);
+            showToast('Error sending message.', 'error');
+        })
+        .finally(() => {
+            submitButton.disabled = false;
         });
 }
 
