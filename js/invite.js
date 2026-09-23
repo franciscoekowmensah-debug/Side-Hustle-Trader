@@ -50,7 +50,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function configureShareLinks(refUrl) {
-        const shareText = 'Welcome to Side Hustle Trader. Build a reliable financial safety net with accessible, structured secondary income streams.';
+        const shareText = "Ever heard heard of TRADING yet you don’t know where to start from or afraid to lose your money to the markets. Join SIDE HUSTLE TRADER for a risk free investment trading. Sit back relax and enjoy your daily returns.";
         const encodedUrl = encodeURIComponent(refUrl);
         const encodedText = encodeURIComponent(shareText);
         const shareTargets = {
