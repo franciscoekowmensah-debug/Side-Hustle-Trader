@@ -49,7 +49,7 @@ function showPlanDetails(planName, amount) {
                     </div>
                     <div class="modal-body">
                         <p id="plan-details-copy"></p>
-                        <div class="alert alert-info mb-0">Returns are credited once per day for 50 days, then the plan expires.</div>
+                        <div class="alert alert-info mb-0">Each plan powers your Daily Market Calls for 50 trading cycles. Correct 24h stock predictions earn 5% base (+ up to 2.5% win-streak bonus), while wrong calls are 100% principal-protected.</div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
@@ -60,8 +60,8 @@ function showPlanDetails(planName, amount) {
         document.body.appendChild(modal);
     }
 
-    modal.querySelector('#plan-details-title').textContent = `${planName} Plan`;
-    modal.querySelector('#plan-details-copy').textContent = `Invest $${amount.toFixed(2)} and earn 5% per day: $${dailyReturn} every day while this plan remains active.`;
+    modal.querySelector('#plan-details-title').textContent = `${planName} Trading Tier`;
+    modal.querySelector('#plan-details-copy').textContent = `Allocate $${amount.toFixed(2)} to your trading capital and earn $${dailyReturn} (5% base + streak bonuses) on every winning 24-hour stock market call.`;
     modal.querySelector('#confirm-plan-investment').onclick = () => investInPlan(planName, amount);
     const modalInstance = bootstrap.Modal.getInstance(modal) || new bootstrap.Modal(modal);
     modalInstance.show();

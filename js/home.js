@@ -327,6 +327,11 @@ function loadDashboardDetails() {
                 document.getElementById('user-earnings').textContent = user.earnings.toFixed(2);
                 document.getElementById('user-tier').textContent = user.tier_level || 'Level 1';
                 document.getElementById('user-referrals').textContent = user.invites_count || 0;
+                const streakBadge = document.getElementById('user-streak-badge');
+                if (streakBadge) {
+                    const streak = Number(user.win_streak || 0);
+                    streakBadge.innerHTML = `Win Streak: <strong class="${streak > 0 ? 'text-warning' : ''}">${streak}</strong> ${streak === 1 ? 'day' : 'days'}`;
+                }
                 
                 // Modal balance display
                 document.getElementById('modal-available-balance').textContent = user.balance.toFixed(2);

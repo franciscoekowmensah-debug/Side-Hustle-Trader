@@ -7,6 +7,7 @@ const crypto = require('crypto');
 const fs = require('fs');
 const multer = require('multer');
 const db = require('./database');
+const market = require('./market');
 const { sendNotificationEmail, sendPasswordResetEmail } = require('./mailer');
 
 const app = express();
@@ -195,7 +196,7 @@ app.post('/api/auth/register', (req, res) => {
                 }
 
                 const welcomeTitle = 'Welcome to Side Hustle Trader';
-                const welcomeMessage = 'Your account is ready. Complete your profile and explore the platform to get started.';
+                const welcomeMessage = 'Your account is ready! Explore live global stock charts, activate a trading tier, and place your first 24-hour Market Call.';
                 createNotification(userId, 'welcome', welcomeTitle, welcomeMessage, notificationErr => {
                     if (notificationErr) {
                         console.error(`Failed to create welcome notification for user ${userId}:`, notificationErr.message);
@@ -348,12 +349,18 @@ app.post('/api/auth/logout', (req, res) => {
 });
 
 // User Session Check and Profile Info
-app.get('/api/auth/me', (req, res) => {
+app.get('/api/auth/me', async (req, res) => {
     if (!req.session.userId) {
         return res.status(401).json({ error: 'Unauthorized.' });
     }
+
+    try {
+        await settleMaturedPredictions(req.session.userId);
+    } catch (e) {
+        console.error('Auto-settle error on /api/auth/me:', e.message);
+    }
     
-    const userSql = `SELECT id, name, email, first_name, last_name, phone, dob, country, avatar, nickname, tier_level, balance, earnings, invites_count, is_admin FROM users WHERE id = ?`;
+    const userSql = `SELECT id, name, email, first_name, last_name, phone, dob, country, avatar, nickname, tier_level, balance, earnings, invites_count, is_admin, COALESCE(win_streak, 0) AS win_streak FROM users WHERE id = ?`;
     
     db.get(userSql, [req.session.userId], (err, user) => {
         if (err || !user) {
@@ -423,6 +430,21 @@ app.get('/api/notifications', (req, res) => {
                 notifications,
                 unread_count: notifications.filter(notification => !notification.is_read).length
             });
+        }
+    );
+});
+
+app.post('/api/notifications/read-all', (req, res) => {
+    if (!req.session.userId) {
+        return res.status(401).json({ error: 'Unauthorized.' });
+    }
+
+    db.run(`UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0`,
+        [req.session.userId], function(err) {
+            if (err) {
+                return res.status(500).json({ error: 'Failed to update notifications.' });
+            }
+            res.json({ success: true, updated: this.changes });
         }
     );
 });
@@ -736,6 +758,13 @@ app.post('/api/invest', (req, res) => {
                                 if (commitErr) {
                                     return db.run('ROLLBACK', () => res.status(500).json({ error: 'Investment could not be completed.' }));
                                 }
+                                createNotification(
+                                    req.session.userId,
+                                    'investment_created',
+                                    `Trading Tier Activated: ${plan_name}`,
+                                    `You allocated $${planAmount.toFixed(2)} to the ${plan_name} tier. Your Daily Market Calls now earn 5%+ on winning 24h predictions.`,
+                                    () => {}
+                                );
                                 res.json({ success: true, message: `Successfully invested $${planAmount} in ${plan_name} plan!` });
                             });
                         });
@@ -798,6 +827,13 @@ app.post('/api/withdraw', (req, res) => {
                                         return db.run('ROLLBACK', () => res.status(500).json({ error: 'Failed to create withdrawal request.' }));
                                     }
                                     const methodLabel = payment_type === 'mobile_money' ? 'mobile-money' : 'crypto';
+                                    createNotification(
+                                        req.session.userId,
+                                        'withdrawal_submitted',
+                                        'Withdrawal request submitted',
+                                        `Your $${withdrawAmount.toFixed(2)} ${methodLabel} withdrawal request has been queued for administrator review.`,
+                                        () => {}
+                                    );
                                     res.json({ success: true, message: `${methodLabel[0].toUpperCase()}${methodLabel.slice(1)} withdrawal request submitted for $${withdrawAmount}. It is awaiting administrator approval.` });
                                 });
                             });
@@ -870,6 +906,317 @@ app.post('/api/earnings/tick', (req, res) => {
     });
 });
 
+// --- Global Stock Market & Daily Market Call (24h Prediction) APIs ---
+
+function dbAll(sql, params = []) {
+    return new Promise((resolve, reject) => {
+        db.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows || [])));
+    });
+}
+
+function dbGet(sql, params = []) {
+    return new Promise((resolve, reject) => {
+        db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row)));
+    });
+}
+
+function dbRun(sql, params = []) {
+    return new Promise((resolve, reject) => {
+        db.run(sql, params, function(err) {
+            if (err) reject(err);
+            else resolve(this);
+        });
+    });
+}
+
+async function settleSinglePrediction(pred) {
+    const quote = await market.getQuote(pred.symbol);
+    const exitPrice = quote ? Number(quote.price) : Number(pred.entry_price);
+    const entryPrice = Number(pred.entry_price);
+    const won = (pred.direction === 'HIGH' && exitPrice >= entryPrice) ||
+                (pred.direction === 'LOW' && exitPrice < entryPrice);
+    const status = won ? 'won' : 'lost';
+    const profit = won ? Number((Number(pred.capital_base) * Number(pred.payout_rate)).toFixed(2)) : 0;
+    const today = new Date().toISOString().slice(0, 10);
+
+    await dbRun('BEGIN IMMEDIATE TRANSACTION');
+    try {
+        const updateRes = await dbRun(
+            `UPDATE stock_predictions
+             SET status = ?, exit_price = ?, profit = ?, settled_at = CURRENT_TIMESTAMP
+             WHERE id = ? AND status = 'active'`,
+            [status, exitPrice, profit, pred.id]
+        );
+        if (updateRes.changes !== 1) {
+            await dbRun('ROLLBACK');
+            return null;
+        }
+
+        if (!pred.is_practice) {
+            if (won) {
+                await dbRun(
+                    `UPDATE users SET balance = balance + ?, earnings = earnings + ?, win_streak = COALESCE(win_streak, 0) + 1 WHERE id = ?`,
+                    [profit, profit, pred.user_id]
+                );
+                // Advance active plans by 1 yield day and record accrued yield proportionally
+                const activePlans = await dbAll(
+                    `SELECT id, amount FROM investments WHERE user_id = ? AND yield_days < ? ORDER BY id ASC`,
+                    [pred.user_id, MAX_PLAN_YIELD_DAYS]
+                );
+                const totalCapital = activePlans.reduce((sum, p) => sum + Number(p.amount), 0);
+                for (const plan of activePlans) {
+                    const share = totalCapital > 0 ? Number((profit * (Number(plan.amount) / totalCapital)).toFixed(2)) : 0;
+                    await dbRun(
+                        `UPDATE investments SET accrued_yield = accrued_yield + ?, yield_days = yield_days + 1, last_yield_date = ? WHERE id = ?`,
+                        [share, today, plan.id]
+                    );
+                }
+                await dbRun(
+                    `INSERT INTO notifications (user_id, type, title, message) VALUES (?, ?, ?, ?)`,
+                    [
+                        pred.user_id,
+                        'prediction_won',
+                        `Market Call Won: ${pred.symbol}`,
+                        `Your ${pred.direction} call on ${pred.symbol} settled at $${exitPrice.toFixed(2)} (entry $${entryPrice.toFixed(2)}). You earned +$${profit.toFixed(2)}!`
+                    ]
+                );
+            } else {
+                await dbRun(`UPDATE users SET win_streak = 0 WHERE id = ?`, [pred.user_id]);
+                await dbRun(
+                    `INSERT INTO notifications (user_id, type, title, message) VALUES (?, ?, ?, ?)`,
+                    [
+                        pred.user_id,
+                        'prediction_lost',
+                        `Market Call Settled: ${pred.symbol}`,
+                        `Your ${pred.direction} call on ${pred.symbol} closed at $${exitPrice.toFixed(2)} (entry $${entryPrice.toFixed(2)}). Your capital remained 100% protected by our stop-loss hedge.`
+                    ]
+                );
+            }
+        }
+
+        await dbRun('COMMIT');
+        return {
+            ...pred,
+            status,
+            exit_price: exitPrice,
+            profit,
+            settled_at: new Date().toISOString()
+        };
+    } catch (err) {
+        await dbRun('ROLLBACK').catch(() => {});
+        throw err;
+    }
+}
+
+async function settleMaturedPredictions(userId) {
+    const nowIso = new Date().toISOString();
+    const due = await dbAll(
+        `SELECT * FROM stock_predictions WHERE user_id = ? AND status = 'active' AND settles_at <= ?`,
+        [userId, nowIso]
+    );
+    const settled = [];
+    for (const pred of due) {
+        const res = await settleSinglePrediction(pred);
+        if (res) settled.push(res);
+    }
+    return settled;
+}
+
+app.get('/api/market/symbols', (req, res) => {
+    res.json({ success: true, symbols: market.getSymbolList() });
+});
+
+app.get('/api/market/quotes', async (req, res) => {
+    try {
+        const quotes = await market.getAllQuotes();
+        res.json({ success: true, quotes });
+    } catch (err) {
+        console.error('Failed to fetch market quotes:', err.message);
+        res.status(500).json({ error: 'Unable to load market quotes.' });
+    }
+});
+
+app.get('/api/market/candles/:symbol', async (req, res) => {
+    try {
+        const symbol = decodeURIComponent(req.params.symbol || 'AAPL').toUpperCase();
+        const interval = String(req.query.interval || '5m');
+        const data = await market.getCandles(symbol, interval);
+        if (!data) {
+            return res.status(404).json({ error: 'Unknown market symbol.' });
+        }
+        res.json({ success: true, ...data });
+    } catch (err) {
+        console.error('Failed to fetch candles:', err.message);
+        res.status(500).json({ error: 'Unable to load chart data.' });
+    }
+});
+
+app.get('/api/predictions', async (req, res) => {
+    if (!req.session.userId) {
+        return res.status(401).json({ error: 'Unauthorized.' });
+    }
+
+    try {
+        const newlySettled = await settleMaturedPredictions(req.session.userId);
+        const user = await dbGet(`SELECT COALESCE(win_streak, 0) AS win_streak FROM users WHERE id = ?`, [req.session.userId]);
+        const activePlans = await dbAll(
+            `SELECT amount FROM investments WHERE user_id = ? AND yield_days < ?`,
+            [req.session.userId, MAX_PLAN_YIELD_DAYS]
+        );
+        const activeCapital = activePlans.reduce((sum, p) => sum + Number(p.amount), 0);
+        const winStreak = Number(user?.win_streak || 0);
+        const baseRate = 0.05;
+        const streakBonus = Math.min(0.025, winStreak * 0.005);
+        const effectiveRate = Number((baseRate + streakBonus).toFixed(4));
+
+        const predictions = await dbAll(
+            `SELECT * FROM stock_predictions WHERE user_id = ? ORDER BY id DESC LIMIT 30`,
+            [req.session.userId]
+        );
+
+        const settledRows = predictions.filter(p => !p.is_practice && (p.status === 'won' || p.status === 'lost'));
+        const wonCount = settledRows.filter(p => p.status === 'won').length;
+        const totalProfit = settledRows.reduce((sum, p) => sum + Number(p.profit || 0), 0);
+
+        res.json({
+            success: true,
+            newlySettled,
+            predictions,
+            stats: {
+                total: settledRows.length,
+                won: wonCount,
+                lost: settledRows.length - wonCount,
+                active: predictions.filter(p => p.status === 'active').length,
+                winRate: settledRows.length > 0 ? Math.round((wonCount / settledRows.length) * 100) : 0,
+                winStreak,
+                totalProfit: Number(totalProfit.toFixed(2)),
+                activeCapital: Number(activeCapital.toFixed(2)),
+                baseRate,
+                streakBonus,
+                effectiveRate,
+                allowInstantSettle: process.env.ALLOW_REPEAT_CHECKINS === 'true'
+            }
+        });
+    } catch (err) {
+        console.error('Failed to load predictions:', err.message);
+        res.status(500).json({ error: 'Unable to load market calls.' });
+    }
+});
+
+app.post('/api/predictions', async (req, res) => {
+    if (!req.session.userId) {
+        return res.status(401).json({ error: 'Unauthorized.' });
+    }
+
+    const symbol = String(req.body.symbol || '').trim().toUpperCase();
+    const direction = String(req.body.direction || '').trim().toUpperCase();
+    const meta = market.SYMBOL_MAP.get(symbol);
+
+    if (!meta || !['HIGH', 'LOW'].includes(direction)) {
+        return res.status(400).json({ error: 'Select a valid stock and prediction direction (HIGH or LOW).' });
+    }
+
+    try {
+        await settleMaturedPredictions(req.session.userId);
+
+        const allowRepeat = process.env.ALLOW_REPEAT_CHECKINS === 'true';
+        if (!allowRepeat) {
+            const activeCall = await dbGet(
+                `SELECT id, symbol FROM stock_predictions WHERE user_id = ? AND status = 'active' LIMIT 1`,
+                [req.session.userId]
+            );
+            if (activeCall) {
+                return res.status(400).json({
+                    error: `You already have an active 24h call on ${activeCall.symbol}. Wait for it to settle before placing your next daily call.`
+                });
+            }
+        }
+
+        const user = await dbGet(`SELECT COALESCE(win_streak, 0) AS win_streak FROM users WHERE id = ?`, [req.session.userId]);
+        const activePlans = await dbAll(
+            `SELECT amount FROM investments WHERE user_id = ? AND yield_days < ?`,
+            [req.session.userId, MAX_PLAN_YIELD_DAYS]
+        );
+        const activeCapital = activePlans.reduce((sum, p) => sum + Number(p.amount), 0);
+        const isPractice = activeCapital <= 0 ? 1 : 0;
+        const capitalBase = isPractice ? 100 : Number(activeCapital.toFixed(2));
+        const winStreak = Number(user?.win_streak || 0);
+        const payoutRate = isPractice ? 0.05 : Number((0.05 + Math.min(0.025, winStreak * 0.005)).toFixed(4));
+
+        const quote = await market.getQuote(symbol);
+        if (!quote || !Number.isFinite(quote.price)) {
+            return res.status(503).json({ error: 'Live market price is temporarily unavailable.' });
+        }
+
+        const settlesAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+        const insertRes = await dbRun(
+            `INSERT INTO stock_predictions (user_id, symbol, stock_name, direction, entry_price, capital_base, payout_rate, is_practice, status, settles_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`,
+            [req.session.userId, meta.symbol, meta.name, direction, quote.price, capitalBase, payoutRate, isPractice, settlesAt]
+        );
+
+        const created = await dbGet(`SELECT * FROM stock_predictions WHERE id = ?`, [insertRes.lastID]);
+        if (!isPractice) {
+            await dbRun(
+                `INSERT INTO notifications (user_id, type, title, message) VALUES (?, ?, ?, ?)`,
+                [
+                    req.session.userId,
+                    'prediction_placed',
+                    `Market Call Locked: ${meta.symbol}`,
+                    `Your 24h ${direction} call on ${meta.symbol} is locked at $${quote.price.toFixed(2)} (Potential profit: +$${(capitalBase * payoutRate).toFixed(2)}).`
+                ]
+            );
+        }
+        res.json({
+            success: true,
+            prediction: created,
+            message: isPractice
+                ? `Practice ${direction} call placed on ${meta.symbol} at $${quote.price.toFixed(2)}. Activate an investment tier to earn real USD returns.`
+                : `24h ${direction} market call locked on ${meta.symbol} at $${quote.price.toFixed(2)} (Potential profit: +$${(capitalBase * payoutRate).toFixed(2)}).`
+        });
+    } catch (err) {
+        console.error('Failed to place prediction:', err.message);
+        res.status(500).json({ error: 'Could not place your market call.' });
+    }
+});
+
+app.post('/api/predictions/:id/settle', async (req, res) => {
+    if (!req.session.userId) {
+        return res.status(401).json({ error: 'Unauthorized.' });
+    }
+
+    try {
+        const pred = await dbGet(
+            `SELECT * FROM stock_predictions WHERE id = ? AND user_id = ? AND status = 'active'`,
+            [req.params.id, req.session.userId]
+        );
+        if (!pred) {
+            return res.status(404).json({ error: 'Active market call not found.' });
+        }
+
+        const allowInstant = process.env.ALLOW_REPEAT_CHECKINS === 'true';
+        if (!allowInstant && new Date(pred.settles_at).getTime() > Date.now()) {
+            return res.status(400).json({ error: 'This 24-hour market call has not matured yet.' });
+        }
+
+        const settled = await settleSinglePrediction(pred);
+        if (!settled) {
+            return res.status(409).json({ error: 'Market call was already settled.' });
+        }
+
+        const msg = settled.status === 'won'
+            ? (settled.is_practice
+                ? `Practice call WON! ${settled.symbol} closed at $${settled.exit_price.toFixed(2)}.`
+                : `Market Call WON! +$${settled.profit.toFixed(2)} credited to your balance.`)
+            : `Market Call closed at $${settled.exit_price.toFixed(2)}. Your principal remained 100% protected.`;
+
+        res.json({ success: true, prediction: settled, message: msg });
+    } catch (err) {
+        console.error('Failed to settle prediction:', err.message);
+        res.status(500).json({ error: 'Failed to settle market call.' });
+    }
+});
+
 // Deposit Confirmation ("I have paid")
 app.post('/api/deposit/crypto', (req, res, next) => {
     if (!req.session.userId) {
@@ -916,6 +1263,13 @@ app.post('/api/deposit/crypto', (req, res, next) => {
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
                     [req.session.userId, depAmount, paymentType === 'mobile_money' ? MOBILE_MONEY_AGENT_NUMBER : walletAddress, paymentType, paymentType === 'mobile_money' ? mobileMoneyNumber : null, Number.isFinite(exchangeRate) ? exchangeRate : null, Number.isFinite(amountGhs) ? amountGhs : null, proofFilename, req.file.originalname, req.file.mimetype], function(err) {
                         if (err) return fs.unlink(proofPath, () => res.status(500).json({ error: 'Failed to submit deposit confirmation.' }));
+                        createNotification(
+                            req.session.userId,
+                            'deposit_submitted',
+                            'Deposit request submitted',
+                            `Your $${depAmount.toFixed(2)} ${paymentType === 'mobile_money' ? 'Mobile Money' : 'USDT'} deposit has been received and is pending verification.`,
+                            () => {}
+                        );
                         res.json({ success: true, message: `Deposit request submitted! Once approved by the administrator, $${depAmount.toFixed(2)} will reflect in your balance.` });
                     }
                 );
@@ -954,6 +1308,13 @@ app.post('/api/profile/change-password', (req, res) => {
                     if (err) {
                         return res.status(500).json({ error: 'Failed to update password.' });
                     }
+                    createNotification(
+                        req.session.userId,
+                        'security_password_changed',
+                        'Security alert: Password updated',
+                        'Your account password was just changed. If you did not make this change, contact support immediately.',
+                        () => {}
+                    );
                     res.json({ success: true, message: 'Password updated successfully!' });
                 });
             });
@@ -1117,7 +1478,7 @@ app.post('/api/admin/deposits/approve/:id', isAdmin, (req, res) => {
                                     deposit.user_id,
                                     'deposit_approved',
                                     'Deposit approved',
-                                    `$${deposit.amount.toFixed(2)} has been added to your account balance.`,
+                                    `$${deposit.amount.toFixed(2)} has been verified and credited to your trading balance. You are ready to activate a tier or place Market Calls.`,
                                     (notificationErr) => {
                                         if (notificationErr) {
                                             return res.status(500).json({ error: 'Deposit approved but notification failed.' });
@@ -1230,8 +1591,11 @@ app.post('/api/admin/withdrawals/approve/:id', isAdmin, (req, res) => {
             if (updateErr || this.changes !== 1) {
                 return res.status(400).json({ error: 'Withdrawal has already been processed.' });
             }
+            const destinationLabel = withdrawal.payment_type === 'mobile_money'
+                ? `Mobile Money account (${withdrawal.recipient_phone || 'saved number'})`
+                : 'crypto wallet';
             createNotification(withdrawal.user_id, 'withdrawal_approved', 'Withdrawal approved',
-                `$${withdrawal.amount.toFixed(2)} will be sent to your crypto wallet.`, notificationErr => {
+                `$${withdrawal.amount.toFixed(2)} has been approved and is being sent to your ${destinationLabel}.`, notificationErr => {
                     if (notificationErr) return res.status(500).json({ error: 'Withdrawal approved but notification failed.' });
                     res.json({ success: true, message: 'Withdrawal approved successfully.' });
                 });
