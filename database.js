@@ -59,6 +59,7 @@ function createTables() {
             daily_return REAL NOT NULL,
             accrued_yield REAL DEFAULT 0,
             yield_days INTEGER DEFAULT 0,
+            calls_completed INTEGER NOT NULL DEFAULT 0,
             last_yield_date TEXT,
             date_created DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
@@ -207,6 +208,32 @@ function createTables() {
                 }
                 if (!info.some(col => col.name === 'yield_days')) {
                     db.run(`ALTER TABLE investments ADD COLUMN yield_days INTEGER DEFAULT 0`);
+                }
+                const backfillCompletedCalls = () => {
+                    db.run(`UPDATE investments
+                            SET calls_completed = (
+                                SELECT COUNT(*)
+                                FROM stock_predictions
+                                WHERE stock_predictions.user_id = investments.user_id
+                                  AND stock_predictions.is_practice = 0
+                                  AND stock_predictions.status IN ('won', 'lost')
+                                  AND stock_predictions.created_at >= investments.date_created
+                            )`, backfillErr => {
+                        if (backfillErr) {
+                            console.error('Error backfilling completed plan calls:', backfillErr.message);
+                        }
+                    });
+                };
+                if (!info.some(col => col.name === 'calls_completed')) {
+                    db.run(`ALTER TABLE investments ADD COLUMN calls_completed INTEGER NOT NULL DEFAULT 0`, alterErr => {
+                        if (alterErr) {
+                            console.error('Error adding completed plan calls:', alterErr.message);
+                        } else {
+                            backfillCompletedCalls();
+                        }
+                    });
+                } else {
+                    backfillCompletedCalls();
                 }
                 if (!info.some(col => col.name === 'last_yield_date')) {
                     db.run(`ALTER TABLE investments ADD COLUMN last_yield_date TEXT`);

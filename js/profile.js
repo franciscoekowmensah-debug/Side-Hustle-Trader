@@ -487,13 +487,14 @@ function renderInvestments(investments) {
     let html = '<ul class="list-group">';
     investments.forEach(inv => {
         const dateStr = new Date(inv.date_created).toLocaleDateString();
+        const isExpired = inv.is_expired;
         html += `
             <li class="list-group-item d-flex justify-content-between align-items-center">
                 <div>
                     <strong>${escapeHtml(inv.plan_name)} Plan</strong><br>
-                    <span class="text-muted">Invested: $${Number(inv.amount).toFixed(2)} | Yield Return: $${Number(inv.daily_return).toFixed(2)}/daily</span>
+                    <span class="text-muted">Invested: $${Number(inv.amount).toFixed(2)} | Yield Return: $${Number(inv.daily_return).toFixed(2)}/daily | Calls: ${Number(inv.calls_completed || 0)}/50</span>
                 </div>
-                <span class="badge bg-success rounded-pill">Active (${dateStr})</span>
+                <span class="badge ${isExpired ? 'bg-secondary' : 'bg-success'} rounded-pill">${isExpired ? 'Expired' : 'Active'} (${dateStr})</span>
             </li>
         `;
     });

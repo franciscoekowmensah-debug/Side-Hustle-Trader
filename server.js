@@ -17,7 +17,7 @@ const FIRST_WITHDRAWAL_EARNINGS = 15;
 const MINIMUM_DEPOSIT = 20;
 const MAX_PROOF_SIZE = 5 * 1024 * 1024;
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
-const MAX_PLAN_YIELD_DAYS = 50;
+const MAX_PLAN_CALLS = 50;
 const FX_CACHE_TTL_MS = 10 * 60 * 1000;
 const FX_PROVIDER_URL = process.env.FX_PROVIDER_URL || 'https://open.er-api.com/v6/latest/USD';
 let usdGhsRateCache = { rate: null, fetchedAt: 0 };
@@ -377,7 +377,10 @@ app.get('/api/auth/me', async (req, res) => {
             
             // Retrieve investments
             db.all(`SELECT * FROM investments WHERE user_id = ? ORDER BY date_created DESC`, [user.id], (err, investments) => {
-                user.investments = investments || [];
+                user.investments = (investments || []).map(investment => ({
+                    ...investment,
+                    is_expired: Number(investment.calls_completed || 0) >= MAX_PLAN_CALLS
+                }));
                 
                 // Retrieve withdrawals
                 db.all(`SELECT * FROM withdrawals WHERE user_id = ? ORDER BY date_created DESC`, [user.id], (err, withdrawals) => {
@@ -847,7 +850,7 @@ app.post('/api/withdraw', (req, res) => {
     });
 });
 
-// Daily yield simulation trigger (one 5% credit per investment per calendar day, capped at 50 days)
+// Daily yield simulation trigger; completed predictions, not daily credits, advance plan calls.
 app.post('/api/earnings/tick', (req, res) => {
     if (!req.session.userId) {
         return res.status(401).json({ error: 'Unauthorized.' });
@@ -855,7 +858,7 @@ app.post('/api/earnings/tick', (req, res) => {
     
     const today = new Date().toISOString().slice(0, 10);
     const allowRepeatCheckIns = process.env.ALLOW_REPEAT_CHECKINS === 'true';
-    db.all(`SELECT id, amount, daily_return, accrued_yield, yield_days, last_yield_date
+    db.all(`SELECT id, amount, daily_return, accrued_yield, yield_days, calls_completed, last_yield_date
             FROM investments WHERE user_id = ? ORDER BY id`, [req.session.userId], (err, investments) => {
         if (err) {
             return res.status(500).json({ error: 'Simulation failed.' });
@@ -886,8 +889,8 @@ app.post('/api/earnings/tick', (req, res) => {
                     const credit = Number(investment.daily_return);
                     db.run(`UPDATE investments
                             SET accrued_yield = accrued_yield + ?, yield_days = yield_days + 1, last_yield_date = ?
-                            WHERE id = ? AND yield_days < ? AND (? OR last_yield_date IS NULL OR last_yield_date <> ?)`,
-                        [credit, today, investment.id, MAX_PLAN_YIELD_DAYS, allowRepeatCheckIns ? 1 : 0, today], function(updateErr) {
+                            WHERE id = ? AND calls_completed < ? AND (? OR last_yield_date IS NULL OR last_yield_date <> ?)`,
+                        [credit, today, investment.id, MAX_PLAN_CALLS, allowRepeatCheckIns ? 1 : 0, today], function(updateErr) {
                             if (updateErr) {
                                 return db.run('ROLLBACK', () => res.status(500).json({ error: 'Simulation update failed.' }));
                             }
@@ -957,24 +960,18 @@ async function settleSinglePrediction(pred) {
         }
 
         if (!pred.is_practice) {
+            const activePlans = await dbAll(
+                `SELECT id, amount FROM investments
+                 WHERE user_id = ? AND calls_completed < ? AND date_created <= ? ORDER BY id ASC`,
+                [pred.user_id, MAX_PLAN_CALLS, pred.created_at]
+            );
+            const totalCapital = activePlans.reduce((sum, plan) => sum + Number(plan.amount), 0);
+
             if (won) {
                 await dbRun(
                     `UPDATE users SET balance = balance + ?, earnings = earnings + ?, win_streak = COALESCE(win_streak, 0) + 1 WHERE id = ?`,
                     [profit, profit, pred.user_id]
                 );
-                // Advance active plans by 1 yield day and record accrued yield proportionally
-                const activePlans = await dbAll(
-                    `SELECT id, amount FROM investments WHERE user_id = ? AND yield_days < ? ORDER BY id ASC`,
-                    [pred.user_id, MAX_PLAN_YIELD_DAYS]
-                );
-                const totalCapital = activePlans.reduce((sum, p) => sum + Number(p.amount), 0);
-                for (const plan of activePlans) {
-                    const share = totalCapital > 0 ? Number((profit * (Number(plan.amount) / totalCapital)).toFixed(2)) : 0;
-                    await dbRun(
-                        `UPDATE investments SET accrued_yield = accrued_yield + ?, yield_days = yield_days + 1, last_yield_date = ? WHERE id = ?`,
-                        [share, today, plan.id]
-                    );
-                }
                 await dbRun(
                     `INSERT INTO notifications (user_id, type, title, message) VALUES (?, ?, ?, ?)`,
                     [
@@ -994,6 +991,21 @@ async function settleSinglePrediction(pred) {
                         `Market Call Settled: ${pred.symbol}`,
                         `Your ${pred.direction} call on ${pred.symbol} closed at $${exitPrice.toFixed(2)} (entry $${entryPrice.toFixed(2)}). Your capital remained 100% protected by our stop-loss hedge.`
                     ]
+                );
+            }
+
+            for (const plan of activePlans) {
+                const share = won && totalCapital > 0
+                    ? Number((profit * (Number(plan.amount) / totalCapital)).toFixed(2))
+                    : 0;
+                await dbRun(
+                    `UPDATE investments
+                     SET calls_completed = calls_completed + 1,
+                         accrued_yield = accrued_yield + ?,
+                         yield_days = yield_days + ?,
+                         last_yield_date = CASE WHEN ? THEN ? ELSE last_yield_date END
+                     WHERE id = ? AND calls_completed < ?`,
+                    [share, won ? 1 : 0, won ? 1 : 0, today, plan.id, MAX_PLAN_CALLS]
                 );
             }
         }
@@ -1064,8 +1076,8 @@ app.get('/api/predictions', async (req, res) => {
         const newlySettled = await settleMaturedPredictions(req.session.userId);
         const user = await dbGet(`SELECT COALESCE(win_streak, 0) AS win_streak FROM users WHERE id = ?`, [req.session.userId]);
         const activePlans = await dbAll(
-            `SELECT amount FROM investments WHERE user_id = ? AND yield_days < ?`,
-            [req.session.userId, MAX_PLAN_YIELD_DAYS]
+            `SELECT amount FROM investments WHERE user_id = ? AND calls_completed < ?`,
+            [req.session.userId, MAX_PLAN_CALLS]
         );
         const activeCapital = activePlans.reduce((sum, p) => sum + Number(p.amount), 0);
         const winStreak = Number(user?.win_streak || 0);
@@ -1138,8 +1150,8 @@ app.post('/api/predictions', async (req, res) => {
 
         const user = await dbGet(`SELECT COALESCE(win_streak, 0) AS win_streak FROM users WHERE id = ?`, [req.session.userId]);
         const activePlans = await dbAll(
-            `SELECT amount FROM investments WHERE user_id = ? AND yield_days < ?`,
-            [req.session.userId, MAX_PLAN_YIELD_DAYS]
+            `SELECT amount FROM investments WHERE user_id = ? AND calls_completed < ?`,
+            [req.session.userId, MAX_PLAN_CALLS]
         );
         const activeCapital = activePlans.reduce((sum, p) => sum + Number(p.amount), 0);
         const isPractice = activeCapital <= 0 ? 1 : 0;
