@@ -90,6 +90,17 @@
         </div>
         <!-- Navbar & Hero End -->
 
+        <!-- Live Global Market Ticker Start -->
+        <div class="market-ticker-bar bg-dark text-white border-top border-bottom border-secondary py-2 px-3">
+            <div class="container d-flex align-items-center gap-3 overflow-hidden">
+                <span class="badge bg-success flex-shrink-0 d-flex align-items-center gap-1"><span class="pulse-dot"></span> GLOBAL MARKETS</span>
+                <div class="market-ticker-track d-flex align-items-center gap-4" id="dashboard-market-ticker">
+                    <span class="text-muted small">Connecting to global market feed...</span>
+                </div>
+            </div>
+        </div>
+        <!-- Live Global Market Ticker End -->
+
         <!-- Dashboard Start -->
         <div class="container-fluid py-5">
             <div class="container">
@@ -108,9 +119,10 @@
                     <div class="col-md-4">
                         <div class="bg-light p-4 rounded text-center shadow-sm">
                             <div class="text-success mb-2"><i class="fas fa-hand-holding-usd fa-3x"></i></div>
-                            <h5 class="text-dark">Total Yield Earnings</h5>
+                            <h5 class="text-dark">Total Market Profits</h5>
                             <h3 class="display-6 text-success">$<span id="user-earnings">0.00</span></h3>
-                            <button id="simulate-yield-btn" class="btn btn-success rounded-pill mt-3 w-100">Check-In Today</button>
+                            <div class="small text-muted mb-2" id="user-streak-badge">Win Streak: <strong>0</strong> days</div>
+                            <a href="#daily-market-call" class="btn btn-success rounded-pill mt-1 w-100">Place Daily Market Call</a>
                         </div>
                     </div>
                     <!-- Tier / Referral Card -->
@@ -123,6 +135,152 @@
                         </div>
                     </div>
                 </div>
+                <!-- Global Stock Market Terminal & Daily Market Call -->
+                <div class="row g-4 mb-5" id="daily-market-call">
+                    <!-- Live Candlestick Terminal -->
+                    <div class="col-lg-8">
+                        <div class="market-terminal-card p-3 p-md-4 shadow-sm h-100">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+                                <div>
+                                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                                        <h4 class="mb-0 terminal-primary-text fw-bold" id="chart-symbol-title">AAPL</h4>
+                                        <span class="text-muted" id="chart-company-name">Apple Inc.</span>
+                                        <span class="badge bg-secondary" id="chart-exchange-badge">NASDAQ</span>
+                                        <span class="badge bg-success bg-opacity-25 text-success border border-success" id="chart-feed-badge">LIVE</span>
+                                    </div>
+                                    <div class="d-flex align-items-baseline gap-3 mt-1">
+                                        <span class="fs-3 fw-bold terminal-primary-text" id="chart-live-price">$--.--</span>
+                                        <span class="fw-semibold" id="chart-live-change">--</span>
+                                    </div>
+                                </div>
+                                <div class="d-flex flex-wrap align-items-center gap-2">
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Chart timeframe" id="chart-interval-group">
+                                        <button type="button" class="btn terminal-filter-btn" data-interval="1m">1m</button>
+                                        <button type="button" class="btn terminal-filter-btn active" data-interval="5m">5m</button>
+                                        <button type="button" class="btn terminal-filter-btn" data-interval="15m">15m</button>
+                                        <button type="button" class="btn terminal-filter-btn" data-interval="1h">1H</button>
+                                        <button type="button" class="btn terminal-filter-btn" data-interval="1d">1D</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- OHLCV Legend Bar -->
+                            <div class="ohlc-bar px-3 py-2 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div class="d-flex flex-wrap gap-3">
+                                    <span>O: <strong id="ohlc-open" class="terminal-primary-text">--</strong></span>
+                                    <span>H: <strong id="ohlc-high" class="text-success">--</strong></span>
+                                    <span>L: <strong id="ohlc-low" class="text-danger">--</strong></span>
+                                    <span>C: <strong id="ohlc-close" class="terminal-primary-text">--</strong></span>
+                                    <span>Vol: <strong id="ohlc-vol" class="text-info">--</strong></span>
+                                </div>
+                                <small class="text-muted">24h Range: <span id="chart-day-range">--</span></small>
+                            </div>
+
+                            <!-- TradingView Lightweight Candlestick Chart -->
+                            <div id="tv-candlestick-chart"></div>
+
+                            <!-- Global Watchlist Filter & Grid -->
+                            <div class="mt-3 pt-3 terminal-divider">
+                                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                                    <h6 class="mb-0 terminal-primary-text"><i class="fas fa-globe text-primary me-2"></i>Global Stocks &amp; Indices</h6>
+                                    <div class="btn-group btn-group-sm" id="watchlist-region-tabs">
+                                        <button type="button" class="btn terminal-filter-btn active" data-region="ALL">All</button>
+                                        <button type="button" class="btn terminal-filter-btn" data-region="US">US</button>
+                                        <button type="button" class="btn terminal-filter-btn" data-region="Europe">Europe</button>
+                                        <button type="button" class="btn terminal-filter-btn" data-region="Asia">Asia</button>
+                                        <button type="button" class="btn terminal-filter-btn" data-region="Indices">Indices</button>
+                                    </div>
+                                </div>
+                                <div class="watchlist-grid" id="global-watchlist-grid">
+                                    <div class="text-muted small">Loading global watchlist...</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Daily Market Call (24h Prediction Desk) -->
+                    <div class="col-lg-4">
+                        <div class="prediction-desk-card p-3 p-md-4 shadow-sm h-100 d-flex flex-column">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <h5 class="mb-0 terminal-primary-text fw-bold"><i class="fas fa-bolt text-warning me-2"></i>Daily Market Call</h5>
+                                <span class="badge bg-primary" id="prediction-mode-badge">24H CALL</span>
+                            </div>
+                            <p class="small text-muted mb-3">
+                                Pick any global stock and predict whether its price will close <strong>Higher</strong> or <strong>Lower</strong> in 24 hours. Returns are powered by stock market profits; wrong calls are 100% principal-protected.
+                            </p>
+
+                            <!-- Stats Strip -->
+                            <div class="row g-2 mb-3 text-center">
+                                <div class="col-4">
+                                    <div class="p-2 rounded prediction-subpanel">
+                                        <small class="text-muted d-block">Capital</small>
+                                        <strong class="terminal-primary-text" id="call-active-capital">$0.00</strong>
+                                    </div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="p-2 rounded prediction-subpanel">
+                                        <small class="text-muted d-block">Win Payout</small>
+                                        <strong class="text-success" id="call-payout-rate">5.0%</strong>
+                                    </div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="p-2 rounded prediction-subpanel">
+                                        <small class="text-muted d-block">Win Rate</small>
+                                        <strong class="text-info" id="call-win-rate">0%</strong>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Active 24h Prediction Tracker (shown when user has an active call) -->
+                            <div id="active-prediction-box" class="alert prediction-subpanel border-primary terminal-primary-text mb-3" hidden>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <span class="fw-bold" id="active-call-title">AAPL • HIGHER</span>
+                                    <span class="badge" id="active-call-live-status">TRACKING</span>
+                                </div>
+                                <div class="small text-muted mb-2">
+                                    Entry: <strong class="terminal-primary-text" id="active-call-entry">$0.00</strong> &rarr;
+                                    Now: <strong class="terminal-primary-text" id="active-call-current">$0.00</strong>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <small class="text-warning"><i class="far fa-clock me-1"></i><span id="active-call-countdown">24h 00m 00s</span></small>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" id="settle-call-btn" hidden>Settle Now</button>
+                                </div>
+                            </div>
+
+                            <!-- Place New Prediction Form -->
+                            <div id="new-prediction-box" class="p-3 rounded prediction-subpanel mb-3">
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="small text-muted">Selected Asset</span>
+                                    <strong class="terminal-primary-text" id="call-selected-asset">AAPL ($--.-- )</strong>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center mb-3">
+                                    <span class="small text-muted">Est. 24h Profit on Win</span>
+                                    <strong class="text-success" id="call-estimated-profit">+$0.00</strong>
+                                </div>
+                                <div class="d-grid gap-2">
+                                    <button type="button" class="btn btn-success prediction-call-btn" id="btn-predict-high">
+                                        <i class="fas fa-arrow-up me-2"></i>PREDICT HIGHER (BULLISH)
+                                    </button>
+                                    <button type="button" class="btn btn-danger prediction-call-btn" id="btn-predict-low">
+                                        <i class="fas fa-arrow-down me-2"></i>PREDICT LOWER (BEARISH)
+                                    </button>
+                                </div>
+                                <div id="call-practice-notice" class="small text-warning mt-2" hidden>
+                                    <i class="fas fa-info-circle me-1"></i>Practice Mode: <a href="invest.html" class="text-primary text-decoration-underline">Activate a trading tier</a> to earn real USD profits.
+                                </div>
+                            </div>
+
+                            <!-- Recent Market Calls -->
+                            <div class="mt-auto">
+                                <h6 class="small text-uppercase text-muted mb-2">Recent Market Calls</h6>
+                                <div class="prediction-history-list" id="prediction-history-list">
+                                    <p class="small text-muted mb-0">No market calls placed yet.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Active Investments Section -->
                 <div class="row mt-4 mb-5">
                     <div class="col-12">
@@ -152,38 +310,27 @@
                         </div>
                     </div>
                 </div>
-                <div class="project-carousel owl-carousel wow fadeInUp" data-wow-delay="0.1s">
-                    <div class="project-item h-100 wow fadeInUp" data-wow-delay="0.1s">
-                        <div class="project-img">
-                            <img src="img/projects-1.jpg" class="img-fluid w-100 rounded" alt="Image">
-                        </div>
-                        <div class="project-content bg-light rounded p-4">
-                            <div class="project-content-inner">
-                                <div class="project-icon mb-3"><i class="fas fa-chart-line fa-4x text-primary"></i></div>
-                                <p class="text-dark fs-5 mb-3">Invest</p>
-                                <a href="#" class="h4">Invest to increase your daily earning rate</a>
-                                <div class="pt-4">
-                                    <a class="btn btn-light rounded-pill py-3 px-5" href="invest.html">Invest</a>
-                                </div>
+                <div class="row g-4 mt-2">
+                    <div class="col-md-6">
+                        <div class="bg-light rounded p-4 shadow-sm h-100 d-flex flex-column justify-content-between stage-focus-card">
+                            <div>
+                                <div class="text-primary mb-2"><i class="fas fa-chart-line fa-2x"></i></div>
+                                <h5 class="text-dark fw-bold">Fund Your Trading Capital</h5>
+                                <p class="text-muted mb-3">Activate a trading tier to unlock real USD profits on your daily 24-hour stock market calls.</p>
                             </div>
+                            <a class="btn btn-primary rounded-pill py-2 px-4 align-self-start ui-hit-target" href="invest.html">Explore Trading Tiers</a>
                         </div>
                     </div>
-                    <div class="project-item h-100 wow fadeInUp" data-wow-delay="0.3s">
-                        <div class="project-img">
-                            <img src="img/projects-1.jpg" class="img-fluid w-100 rounded" alt="Image">
-                        </div>
-                        <div class="project-content bg-light rounded p-4">
-                            <div class="project-content-inner">
-                                <div class="project-icon mb-3"><i class="fas fa-signal fa-4x text-primary"></i></div>
-                                <p class="text-dark fs-5 mb-3">Refer a Friend</p>
-                                <a href="#" class="h4">Refer a friend to increase Tier Level</a>
-                                <div class="pt-4">
-                                    <a class="btn btn-light rounded-pill py-3 px-5" href="invite.html">Refer a Friend</a>
-                                </div>
+                    <div class="col-md-6">
+                        <div class="bg-light rounded p-4 shadow-sm h-100 d-flex flex-column justify-content-between stage-focus-card">
+                            <div>
+                                <div class="text-primary mb-2"><i class="fas fa-user-friends fa-2x"></i></div>
+                                <h5 class="text-dark fw-bold">Refer a Friend &amp; Level Up</h5>
+                                <p class="text-muted mb-3">Earn a $5.00 referral bonus when your invite completes their first confirmed deposit.</p>
                             </div>
+                            <a class="btn btn-outline-primary rounded-pill py-2 px-4 align-self-start ui-hit-target" href="invite.html">Invite Friends</a>
                         </div>
                     </div>
-                    
                 </div>
             </div>
         </div>
@@ -271,7 +418,7 @@
                             <select id="withdraw-saved-wallet" class="form-control mt-2">
                                 <option value="">Use a saved wallet</option>
                             </select>
-                            <small class="text-muted"><a href="profile.html">Manage saved crypto wallets in your Profile.</a></small>
+                            <small class="text-muted"><a href="profile.html">Manage saved crypto wallets in Settings.</a></small>
                         </div>
                         <div class="mb-3" id="withdraw-mobile-fields" hidden>
                             <label class="form-label" for="withdraw-mobile-phone">Mobile Money Number</label>
@@ -282,7 +429,7 @@
                                 <option value="">Use a saved mobile-money account</option>
                             </select>
                             <div class="mt-3 p-2 bg-light rounded text-primary" id="withdraw-mobile-fx-summary">Enter a withdrawal amount to see the approximate Ghana cedi value.</div>
-                            <small class="text-muted"><a href="profile.html">Manage saved mobile-money accounts in your Profile.</a></small>
+                            <small class="text-muted"><a href="profile.html">Manage saved mobile-money accounts in Settings.</a></small>
                         </div>
                     </div>
                     <div class="modal-footer">
@@ -360,10 +507,12 @@
     
 
     <!-- Template Javascript -->
+    <script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
     <script src="js/main.js"></script>
     <script src="js/toast.js"></script>
     <script src="js/app.js"></script>
     <script src="js/home.js"></script>
+    <script src="js/market-terminal.js"></script>
     </body>
 
 </html>

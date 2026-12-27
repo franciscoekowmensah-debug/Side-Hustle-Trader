@@ -33,7 +33,8 @@ function createTables() {
             invites_count INTEGER DEFAULT 0,
             is_admin INTEGER DEFAULT 0,
             referrer_id TEXT,
-            referral_bonus_awarded INTEGER DEFAULT 0
+            referral_bonus_awarded INTEGER DEFAULT 0,
+            win_streak INTEGER DEFAULT 0
         )`);
 
         // Payment Methods Table
@@ -133,6 +134,26 @@ function createTables() {
             created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
         )`);
+
+        // Daily Stock Market Predictions ("Market Calls")
+        db.run(`CREATE TABLE IF NOT EXISTS stock_predictions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            symbol TEXT NOT NULL,
+            stock_name TEXT NOT NULL,
+            direction TEXT NOT NULL CHECK(direction IN ('HIGH', 'LOW')),
+            entry_price REAL NOT NULL,
+            exit_price REAL,
+            capital_base REAL NOT NULL DEFAULT 0,
+            payout_rate REAL NOT NULL DEFAULT 0.05,
+            profit REAL DEFAULT 0,
+            is_practice INTEGER DEFAULT 0,
+            status TEXT NOT NULL DEFAULT 'active',
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            settles_at DATETIME NOT NULL,
+            settled_at DATETIME,
+            FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+        )`);
         
         console.log('Database tables verified/created successfully.');
 
@@ -169,8 +190,13 @@ function createTables() {
         });
 
         db.all("PRAGMA table_info(users)", (err, info) => {
-            if (!err && info && !info.some(col => col.name === 'referral_bonus_awarded')) {
-                db.run(`ALTER TABLE users ADD COLUMN referral_bonus_awarded INTEGER DEFAULT 0`);
+            if (!err && info) {
+                if (!info.some(col => col.name === 'referral_bonus_awarded')) {
+                    db.run(`ALTER TABLE users ADD COLUMN referral_bonus_awarded INTEGER DEFAULT 0`);
+                }
+                if (!info.some(col => col.name === 'win_streak')) {
+                    db.run(`ALTER TABLE users ADD COLUMN win_streak INTEGER DEFAULT 0`);
+                }
             }
         });
 

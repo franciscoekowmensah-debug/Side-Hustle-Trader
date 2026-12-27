@@ -87,6 +87,17 @@
         </div>
         <!-- Navbar & Hero End -->
 
+        <!-- Live Global Market Ticker Start -->
+        <div class="market-ticker-bar bg-dark text-white border-top border-bottom border-secondary py-2 px-3">
+            <div class="container d-flex align-items-center gap-3 overflow-hidden">
+                <span class="badge bg-success flex-shrink-0"><i class="fas fa-circle fa-xs me-1"></i> LIVE MARKETS</span>
+                <div class="market-ticker-track d-flex align-items-center gap-4" id="public-market-ticker">
+                    <span class="text-muted small">Loading global stock prices...</span>
+                </div>
+            </div>
+        </div>
+        <!-- Live Global Market Ticker End -->
+
         <!-- Modal Search Start -->
         <div class="modal fade" id="searchModal" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
             <div class="modal-dialog modal-fullscreen">
@@ -165,7 +176,7 @@
                         <div class="footer-item d-flex flex-column">
                             <div class="footer-item">
                                 <h4 class="text-white mb-4">Background</h4>
-                                <p class="mb-3">Founded in 2025 by a team of five, Side Hustle Trader aims to make secondary income streams accessible and manageable for individuals. The platform addresses the challenges of traditional financial markets by offering an intuitive, algorithm-driven ecosystem. It features proprietary automated strategies, transparent investment tiers, and strict risk management, allowing users to engage in market opportunities while maintaining control over their capital.</p>
+                                <p class="mb-3">Founded in 2025 by a team of five, Side Hustle Trader aims to make secondary income streams accessible and manageable for individuals. All platform returns are based on profits generated in the global stock market through daily 24-hour market calls, live equity monitoring, and hedged risk management—allowing users to participate in real market opportunities while keeping their capital protected.</p>
                             </div>
                         </div>
                     </div>
@@ -225,6 +236,28 @@
     <!-- Template Javascript -->
     <script src="js/main.js"></script>
     <script src="js/preserve-referral.js"></script>
+    <script>
+        (function initPublicTicker() {
+            const track = document.getElementById('public-market-ticker');
+            if (!track) return;
+            async function refreshTicker() {
+                try {
+                    const res = await fetch('/api/market/quotes');
+                    const data = await res.json();
+                    if (!data.success || !Array.isArray(data.quotes)) return;
+                    const items = data.quotes.map(q => {
+                        const up = Number(q.changePercent) >= 0;
+                        const color = up ? 'text-success' : 'text-danger';
+                        const arrow = up ? '▲' : '▼';
+                        return `<span class="ticker-item text-nowrap small"><strong class="text-white">${q.symbol}</strong> <span class="text-light">$${Number(q.price).toFixed(2)}</span> <span class="${color} fw-bold">${arrow} ${up ? '+' : ''}${Number(q.changePercent).toFixed(2)}%</span></span>`;
+                    }).join('<span class="text-secondary">|</span>');
+                    track.innerHTML = items + '<span class="text-secondary">|</span>' + items;
+                } catch (e) { /* silent fallback */ }
+            }
+            refreshTicker();
+            setInterval(refreshTicker, 10000);
+        })();
+    </script>
     </body>
 
 </html>

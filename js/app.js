@@ -1,11 +1,113 @@
 // Common client-side script for Side Hustle Trader
+function applyAppPreferences() {
+    const theme = localStorage.getItem('sht_theme') || 'light';
+    document.body.classList.toggle('dark-mode', theme === 'dark');
+
+    const textSize = localStorage.getItem('sht_text_size') || 'default';
+    document.body.classList.remove('text-size-compact', 'text-size-large');
+    if (textSize === 'compact') document.body.classList.add('text-size-compact');
+    if (textSize === 'large') document.body.classList.add('text-size-large');
+
+    const lang = localStorage.getItem('sht_language') || 'en';
+    document.documentElement.lang = lang;
+
+    // Dashboard section toggles (when on home.html)
+    const tickerEl = document.querySelector('.market-ticker-bar');
+    if (tickerEl) tickerEl.hidden = localStorage.getItem('sht_show_ticker') === 'false';
+
+    const watchlistEl = document.getElementById('global-watchlist-grid')?.closest('.pt-3');
+    if (watchlistEl) watchlistEl.hidden = localStorage.getItem('sht_show_watchlist') === 'false';
+
+    const depHist = document.getElementById('deposit-history-list')?.closest('.row');
+    if (depHist) depHist.hidden = localStorage.getItem('sht_show_history') === 'false';
+
+    if (localStorage.getItem('sht_external_newtab') === 'false') {
+        document.querySelectorAll('a[target="_blank"]').forEach(a => a.removeAttribute('target'));
+    }
+}
+
+window.applyAppPreferences = applyAppPreferences;
+
+window.playAppAlertSound = function (toneOverride) {
+    if (localStorage.getItem('sht_sound_enabled') === 'false') return;
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const tone = toneOverride || localStorage.getItem('sht_alert_tone') || 'chime';
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = tone === 'classic' ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(tone === 'subtle' ? 520 : tone === 'classic' ? 880 : 660, ctx.currentTime);
+        if (tone === 'chime') {
+            osc.frequency.exponentialRampToValueAtTime(990, ctx.currentTime + 0.14);
+        }
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.26);
+    } catch (e) { /* audio context blocked */ }
+};
+
+window.triggerAppHaptic = function (ms = 20) {
+    if (localStorage.getItem('sht_haptics_enabled') === 'false') return;
+    if (typeof navigator.vibrate === 'function') {
+        navigator.vibrate(ms);
+    }
+};
+
+function enforceAppPinLock() {
+    if (localStorage.getItem('sht_pin_enabled') !== 'true') return;
+    const savedPin = localStorage.getItem('sht_pin_code');
+    if (!savedPin || savedPin.length !== 4) return;
+    if (sessionStorage.getItem('sht_pin_unlocked') === 'true') return;
+    if (document.getElementById('app-lock-overlay')) return;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'app-lock-overlay';
+    overlay.className = 'app-lock-overlay';
+    overlay.innerHTML = `
+        <div class="card p-4 shadow-lg text-center" style="max-width: 360px; width: 100%; border-radius: 16px;">
+            <div class="text-primary mb-2"><i class="fas fa-lock fa-2x"></i></div>
+            <h5 class="fw-bold mb-1">App Locked</h5>
+            <p class="small text-muted mb-3">Enter your 4-digit PIN to continue.</p>
+            <input type="password" inputmode="numeric" maxlength="4" id="app-lock-pin-input" class="form-control text-center fs-4 mb-3" placeholder="••••" autofocus>
+            <div id="app-lock-error" class="small text-danger mb-2" hidden>Incorrect PIN. Try again.</div>
+            <button type="button" id="app-lock-unlock-btn" class="btn btn-primary rounded-pill w-100 ui-hit-target">Unlock</button>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const input = overlay.querySelector('#app-lock-pin-input');
+    const errEl = overlay.querySelector('#app-lock-error');
+    const attemptUnlock = () => {
+        if (input.value === savedPin) {
+            sessionStorage.setItem('sht_pin_unlocked', 'true');
+            overlay.remove();
+            window.triggerAppHaptic(15);
+        } else {
+            errEl.hidden = false;
+            input.value = '';
+            input.focus();
+        }
+    };
+    overlay.querySelector('#app-lock-unlock-btn').addEventListener('click', attemptUnlock);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') attemptUnlock(); });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+    applyAppPreferences();
     addSupportModal();
     addContactMenu();
 
     // Check if we are on a login/landing page, if so we don't force auth
     const path = window.location.pathname;
     const isPublicPage = path.endsWith('login.html') || path.endsWith('index.html') || path.endsWith('about.html') || path.endsWith('contact.html') || path.endsWith('service.html') || path.endsWith('team.html') || path.endsWith('testimonial.html') || path === '/' || path === '';
+    if (!isPublicPage) {
+        enforceAppPinLock();
+    }
     
     // Add logout hook to navbar if we are logged in
     fetch('/api/auth/me')
@@ -282,8 +384,8 @@ function addMobileBottomNavigation(user) {
             icon: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1z"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14a5 5 0 0 1 3 4.6V20h-4"/>'
         },
         {
-            href: 'profile.html', label: 'Profile', page: 'profile.html',
-            icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+            href: 'profile.html', label: 'Settings', page: 'profile.html',
+            icon: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
         }
     ];
 
@@ -345,21 +447,123 @@ function addNotificationsButton(accountNav) {
     item.id = 'notifications-nav-item';
     item.className = 'dropdown ms-2 notifications-nav-item';
     item.innerHTML = `
-        <button class="btn btn-info btn-md-square position-relative rounded-circle text-white" type="button" id="notifications-toggle" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications" style="width: 42px; height: 42px; padding: 0;">
-            <i class="fas fa-bell"></i>
+        <button class="btn btn-info btn-md-square position-relative rounded-circle text-white ui-hit-target" type="button" id="notifications-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false" aria-label="Notifications" style="width: 44px; height: 44px; padding: 0;">
+            <i class="fas fa-bell icon-crossfade"></i>
             <span id="notifications-count" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none">0</span>
         </button>
-        <div id="notifications-menu" class="dropdown-menu dropdown-menu-end shadow border-0" aria-labelledby="notifications-toggle">
-            <div class="px-3 py-2 border-bottom fw-bold text-secondary">Notifications</div>
-            <div id="notifications-list" class="overflow-auto" style="max-height: 350px;">
+        <div id="notifications-menu" class="dropdown-menu dropdown-menu-end shadow border-0 p-0" aria-labelledby="notifications-toggle" style="min-width: 340px; max-width: 92vw;">
+            <div class="px-3 py-2 border-bottom d-flex justify-content-between align-items-center gap-2 bg-light rounded-top">
+                <span class="fw-bold text-secondary">Notifications</span>
+                <div class="d-flex align-items-center gap-1">
+                    <button type="button" id="push-notifications-toggle" class="btn btn-sm btn-outline-primary rounded-pill px-2 py-1" title="Toggle push alerts">
+                        <i class="fas fa-bell-slash icon-crossfade me-1"></i><span>Push Off</span>
+                    </button>
+                    <button type="button" id="mark-all-notifications-read" class="btn btn-sm btn-link text-decoration-none p-1">Mark all read</button>
+                </div>
+            </div>
+            <div id="notifications-list" class="overflow-auto" style="max-height: 360px;">
                 <span class="text-muted d-block p-3 text-center">Loading notifications...</span>
             </div>
         </div>
     `;
     accountNav.insertBefore(item, accountNav.firstChild);
 
+    registerPushServiceWorker();
+    updatePushToggleButton();
+
     item.querySelector('#notifications-toggle').addEventListener('click', loadNotifications);
+    item.querySelector('#push-notifications-toggle').addEventListener('click', togglePushNotifications);
+    item.querySelector('#mark-all-notifications-read').addEventListener('click', markAllNotificationsRead);
+
     loadNotifications();
+    if (!window.__notificationPollTimer) {
+        const pollMs = localStorage.getItem('sht_low_data') === 'true' ? 120000 : 25000;
+        window.__notificationPollTimer = setInterval(loadNotifications, pollMs);
+    }
+}
+
+let lastKnownNotificationIds = null;
+
+function isPushEnabled() {
+    return typeof Notification !== 'undefined' &&
+        Notification.permission === 'granted' &&
+        localStorage.getItem('sht_push_enabled') !== 'false';
+}
+
+function registerPushServiceWorker() {
+    if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+}
+
+function updatePushToggleButton() {
+    const btn = document.getElementById('push-notifications-toggle');
+    if (!btn) return;
+    const enabled = isPushEnabled();
+    btn.className = `btn btn-sm rounded-pill px-2 py-1 ${enabled ? 'btn-success' : 'btn-outline-primary'}`;
+    btn.innerHTML = enabled
+        ? '<i class="fas fa-bell icon-crossfade me-1"></i><span>Push On</span>'
+        : '<i class="fas fa-bell-slash icon-crossfade me-1"></i><span>Enable Push</span>';
+}
+
+async function togglePushNotifications() {
+    if (typeof Notification === 'undefined') {
+        if (window.showToast) showToast('Push notifications are not supported in this browser.', 'warning');
+        return;
+    }
+
+    if (isPushEnabled()) {
+        localStorage.setItem('sht_push_enabled', 'false');
+        updatePushToggleButton();
+        if (window.showToast) showToast('Push alerts paused.', 'info');
+        return;
+    }
+
+    let permission = Notification.permission;
+    if (permission === 'default') {
+        permission = await Notification.requestPermission();
+    }
+
+    if (permission === 'granted') {
+        localStorage.setItem('sht_push_enabled', 'true');
+        updatePushToggleButton();
+        if (window.showToast) showToast('Push notifications enabled!', 'success');
+        dispatchBrowserPush('Side Hustle Trader', 'Real-time push alerts are now active for your Market Calls and account updates.');
+    } else {
+        if (window.showToast) showToast('Browser notification permission was denied. Enable it in your site settings.', 'warning');
+    }
+}
+
+function isInQuietHours() {
+    if (localStorage.getItem('sht_quiet_enabled') !== 'true') return false;
+    const start = localStorage.getItem('sht_quiet_start') || '22:00';
+    const end = localStorage.getItem('sht_quiet_end') || '07:00';
+    const now = new Date();
+    const cur = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    return start <= end ? (cur >= start && cur <= end) : (cur >= start || cur <= end);
+}
+
+async function dispatchBrowserPush(title, body) {
+    if (!isPushEnabled() || isInQuietHours()) return;
+    window.playAppAlertSound();
+    window.triggerAppHaptic(30);
+    try {
+        if ('serviceWorker' in navigator) {
+            const reg = await navigator.serviceWorker.getRegistration();
+            if (reg && reg.showNotification) {
+                await reg.showNotification(title, {
+                    body,
+                    icon: '/img/icon.png',
+                    badge: '/img/icon.png',
+                    data: { url: '/home.html' }
+                });
+                return;
+            }
+        }
+        new Notification(title, { body, icon: '/img/icon.png' });
+    } catch (err) {
+        // Silent fallback if browser blocks background notification
+    }
 }
 
 function loadNotifications() {
@@ -371,6 +575,16 @@ function loadNotifications() {
             const count = document.getElementById('notifications-count');
             const list = document.getElementById('notifications-list');
             if (!count || !list) return;
+
+            // Fire browser push for newly arrived unread notifications after initial load
+            const currentIds = new Set(data.notifications.map(n => n.id));
+            if (lastKnownNotificationIds !== null) {
+                data.notifications
+                    .filter(n => !n.is_read && !lastKnownNotificationIds.has(n.id))
+                    .slice(0, 3)
+                    .forEach(n => dispatchBrowserPush(n.title, n.message));
+            }
+            lastKnownNotificationIds = currentIds;
 
             count.textContent = data.unread_count;
             count.classList.toggle('d-none', data.unread_count === 0);
@@ -387,31 +601,34 @@ function loadNotifications() {
             data.notifications.forEach(notification => {
                 const entry = document.createElement('button');
                 entry.type = 'button';
-                
-                // --- NEW: Sift for titles to assign matching layout classes ---
+
                 const lowerTitle = notification.title.toLowerCase();
                 let statusClass = 'status-default';
-                
+
                 if (lowerTitle.includes('rejected')) {
                     statusClass = 'status-rejected';
-                } else if (lowerTitle.includes('approved') || lowerTitle.includes('success')) {
+                } else if (lowerTitle.includes('approved') || lowerTitle.includes('success') || lowerTitle.includes('won') || lowerTitle.includes('activated')) {
                     statusClass = 'status-approved';
-                } else if (lowerTitle.includes('support') || lowerTitle.includes('update')) {
+                } else if (lowerTitle.includes('support') || lowerTitle.includes('update') || lowerTitle.includes('security')) {
                     statusClass = 'status-support';
                 }
 
-                // Updated classes: added 'notification-item' and our context colors
-                entry.className = `dropdown-item text-wrap notification-item ${statusClass} ${notification.is_read ? '' : 'unread-highlight'}`;
-                entry.addEventListener('click', () => markNotificationRead(notification.id));
+                entry.className = `dropdown-item text-wrap notification-item expandable-item ${statusClass} ${notification.is_read ? '' : 'unread-highlight'}`;
+                entry.addEventListener('click', () => {
+                    entry.classList.toggle('is-expanded');
+                    if (!notification.is_read) {
+                        markNotificationRead(notification.id);
+                    }
+                });
 
                 const title = document.createElement('strong');
-                title.className = 'd-block text-dark'; // Clear text hierarchy
+                title.className = 'd-block text-dark';
                 title.textContent = notification.title;
-                
+
                 const message = document.createElement('span');
-                message.className = 'd-block small text-muted mt-1';
+                message.className = 'd-block small text-muted mt-1 notification-msg-body';
                 message.textContent = notification.message;
-                
+
                 const date = document.createElement('small');
                 date.className = 'd-block text-secondary mt-1';
                 date.textContent = new Date(notification.date_created).toLocaleString();
@@ -421,6 +638,18 @@ function loadNotifications() {
             });
         })
         .catch(err => console.error('Error loading notifications:', err));
+}
+
+function markAllNotificationsRead() {
+    fetch('/api/notifications/read-all', { method: 'POST' })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                loadNotifications();
+                if (window.showToast) showToast('All notifications marked as read.', 'success');
+            }
+        })
+        .catch(err => console.error('Error marking all notifications as read:', err));
 }
 
 function markNotificationRead(notificationId) {
@@ -448,3 +677,13 @@ function logoutUser() {
 
 // Make globally available
 window.logoutUser = logoutUser;
+
+// Instant tactile pulse feedback on button clicks (Doherty threshold + Pulse to confirm)
+document.addEventListener('click', (event) => {
+    const btn = event.target.closest('.btn');
+    if (!btn || btn.disabled) return;
+    btn.classList.remove('btn-pulse-confirm');
+    void btn.offsetWidth;
+    btn.classList.add('btn-pulse-confirm');
+    window.triggerAppHaptic(12);
+});
