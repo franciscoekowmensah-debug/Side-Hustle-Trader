@@ -1,11 +1,113 @@
 // Common client-side script for Side Hustle Trader
+function applyAppPreferences() {
+    const theme = localStorage.getItem('sht_theme') || 'light';
+    document.body.classList.toggle('dark-mode', theme === 'dark');
+
+    const textSize = localStorage.getItem('sht_text_size') || 'default';
+    document.body.classList.remove('text-size-compact', 'text-size-large');
+    if (textSize === 'compact') document.body.classList.add('text-size-compact');
+    if (textSize === 'large') document.body.classList.add('text-size-large');
+
+    const lang = localStorage.getItem('sht_language') || 'en';
+    document.documentElement.lang = lang;
+
+    // Dashboard section toggles (when on home.html)
+    const tickerEl = document.querySelector('.market-ticker-bar');
+    if (tickerEl) tickerEl.hidden = localStorage.getItem('sht_show_ticker') === 'false';
+
+    const watchlistEl = document.getElementById('global-watchlist-grid')?.closest('.pt-3');
+    if (watchlistEl) watchlistEl.hidden = localStorage.getItem('sht_show_watchlist') === 'false';
+
+    const depHist = document.getElementById('deposit-history-list')?.closest('.row');
+    if (depHist) depHist.hidden = localStorage.getItem('sht_show_history') === 'false';
+
+    if (localStorage.getItem('sht_external_newtab') === 'false') {
+        document.querySelectorAll('a[target="_blank"]').forEach(a => a.removeAttribute('target'));
+    }
+}
+
+window.applyAppPreferences = applyAppPreferences;
+
+window.playAppAlertSound = function (toneOverride) {
+    if (localStorage.getItem('sht_sound_enabled') === 'false') return;
+    try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const tone = toneOverride || localStorage.getItem('sht_alert_tone') || 'chime';
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = tone === 'classic' ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(tone === 'subtle' ? 520 : tone === 'classic' ? 880 : 660, ctx.currentTime);
+        if (tone === 'chime') {
+            osc.frequency.exponentialRampToValueAtTime(990, ctx.currentTime + 0.14);
+        }
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.26);
+    } catch (e) { /* audio context blocked */ }
+};
+
+window.triggerAppHaptic = function (ms = 20) {
+    if (localStorage.getItem('sht_haptics_enabled') === 'false') return;
+    if (typeof navigator.vibrate === 'function') {
+        navigator.vibrate(ms);
+    }
+};
+
+function enforceAppPinLock() {
+    if (localStorage.getItem('sht_pin_enabled') !== 'true') return;
+    const savedPin = localStorage.getItem('sht_pin_code');
+    if (!savedPin || savedPin.length !== 4) return;
+    if (sessionStorage.getItem('sht_pin_unlocked') === 'true') return;
+    if (document.getElementById('app-lock-overlay')) return;
+
+    const overlay = document.createElement('div');
+    overlay.id = 'app-lock-overlay';
+    overlay.className = 'app-lock-overlay';
+    overlay.innerHTML = `
+        <div class="card p-4 shadow-lg text-center" style="max-width: 360px; width: 100%; border-radius: 16px;">
+            <div class="text-primary mb-2"><i class="fas fa-lock fa-2x"></i></div>
+            <h5 class="fw-bold mb-1">App Locked</h5>
+            <p class="small text-muted mb-3">Enter your 4-digit PIN to continue.</p>
+            <input type="password" inputmode="numeric" maxlength="4" id="app-lock-pin-input" class="form-control text-center fs-4 mb-3" placeholder="••••" autofocus>
+            <div id="app-lock-error" class="small text-danger mb-2" hidden>Incorrect PIN. Try again.</div>
+            <button type="button" id="app-lock-unlock-btn" class="btn btn-primary rounded-pill w-100 ui-hit-target">Unlock</button>
+        </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const input = overlay.querySelector('#app-lock-pin-input');
+    const errEl = overlay.querySelector('#app-lock-error');
+    const attemptUnlock = () => {
+        if (input.value === savedPin) {
+            sessionStorage.setItem('sht_pin_unlocked', 'true');
+            overlay.remove();
+            window.triggerAppHaptic(15);
+        } else {
+            errEl.hidden = false;
+            input.value = '';
+            input.focus();
+        }
+    };
+    overlay.querySelector('#app-lock-unlock-btn').addEventListener('click', attemptUnlock);
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') attemptUnlock(); });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
+    applyAppPreferences();
     addSupportModal();
     addContactMenu();
 
     // Check if we are on a login/landing page, if so we don't force auth
     const path = window.location.pathname;
     const isPublicPage = path.endsWith('login.html') || path.endsWith('index.html') || path.endsWith('about.html') || path.endsWith('contact.html') || path.endsWith('service.html') || path.endsWith('team.html') || path.endsWith('testimonial.html') || path === '/' || path === '';
+    if (!isPublicPage) {
+        enforceAppPinLock();
+    }
     
     // Add logout hook to navbar if we are logged in
     fetch('/api/auth/me')
@@ -282,8 +384,8 @@ function addMobileBottomNavigation(user) {
             icon: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1z"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14a5 5 0 0 1 3 4.6V20h-4"/>'
         },
         {
-            href: 'profile.html', label: 'Profile', page: 'profile.html',
-            icon: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'
+            href: 'profile.html', label: 'Settings', page: 'profile.html',
+            icon: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
         }
     ];
 
@@ -375,7 +477,8 @@ function addNotificationsButton(accountNav) {
 
     loadNotifications();
     if (!window.__notificationPollTimer) {
-        window.__notificationPollTimer = setInterval(loadNotifications, 25000);
+        const pollMs = localStorage.getItem('sht_low_data') === 'true' ? 120000 : 25000;
+        window.__notificationPollTimer = setInterval(loadNotifications, pollMs);
     }
 }
 
@@ -431,8 +534,19 @@ async function togglePushNotifications() {
     }
 }
 
+function isInQuietHours() {
+    if (localStorage.getItem('sht_quiet_enabled') !== 'true') return false;
+    const start = localStorage.getItem('sht_quiet_start') || '22:00';
+    const end = localStorage.getItem('sht_quiet_end') || '07:00';
+    const now = new Date();
+    const cur = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    return start <= end ? (cur >= start && cur <= end) : (cur >= start || cur <= end);
+}
+
 async function dispatchBrowserPush(title, body) {
-    if (!isPushEnabled()) return;
+    if (!isPushEnabled() || isInQuietHours()) return;
+    window.playAppAlertSound();
+    window.triggerAppHaptic(30);
     try {
         if ('serviceWorker' in navigator) {
             const reg = await navigator.serviceWorker.getRegistration();
@@ -571,4 +685,5 @@ document.addEventListener('click', (event) => {
     btn.classList.remove('btn-pulse-confirm');
     void btn.offsetWidth;
     btn.classList.add('btn-pulse-confirm');
+    window.triggerAppHaptic(12);
 });

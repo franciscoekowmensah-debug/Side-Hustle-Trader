@@ -143,23 +143,23 @@
                             <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
                                 <div>
                                     <div class="d-flex align-items-center gap-2 flex-wrap">
-                                        <h4 class="mb-0 text-white fw-bold" id="chart-symbol-title">AAPL</h4>
+                                        <h4 class="mb-0 terminal-primary-text fw-bold" id="chart-symbol-title">AAPL</h4>
                                         <span class="text-muted" id="chart-company-name">Apple Inc.</span>
                                         <span class="badge bg-secondary" id="chart-exchange-badge">NASDAQ</span>
                                         <span class="badge bg-success bg-opacity-25 text-success border border-success" id="chart-feed-badge">LIVE</span>
                                     </div>
                                     <div class="d-flex align-items-baseline gap-3 mt-1">
-                                        <span class="fs-3 fw-bold text-white" id="chart-live-price">$--.--</span>
+                                        <span class="fs-3 fw-bold terminal-primary-text" id="chart-live-price">$--.--</span>
                                         <span class="fw-semibold" id="chart-live-change">--</span>
                                     </div>
                                 </div>
                                 <div class="d-flex flex-wrap align-items-center gap-2">
                                     <div class="btn-group btn-group-sm" role="group" aria-label="Chart timeframe" id="chart-interval-group">
-                                        <button type="button" class="btn btn-outline-light" data-interval="1m">1m</button>
-                                        <button type="button" class="btn btn-outline-light active" data-interval="5m">5m</button>
-                                        <button type="button" class="btn btn-outline-light" data-interval="15m">15m</button>
-                                        <button type="button" class="btn btn-outline-light" data-interval="1h">1H</button>
-                                        <button type="button" class="btn btn-outline-light" data-interval="1d">1D</button>
+                                        <button type="button" class="btn terminal-filter-btn" data-interval="1m">1m</button>
+                                        <button type="button" class="btn terminal-filter-btn active" data-interval="5m">5m</button>
+                                        <button type="button" class="btn terminal-filter-btn" data-interval="15m">15m</button>
+                                        <button type="button" class="btn terminal-filter-btn" data-interval="1h">1H</button>
+                                        <button type="button" class="btn terminal-filter-btn" data-interval="1d">1D</button>
                                     </div>
                                 </div>
                             </div>
@@ -167,10 +167,10 @@
                             <!-- OHLCV Legend Bar -->
                             <div class="ohlc-bar px-3 py-2 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
                                 <div class="d-flex flex-wrap gap-3">
-                                    <span>O: <strong id="ohlc-open" class="text-white">--</strong></span>
+                                    <span>O: <strong id="ohlc-open" class="terminal-primary-text">--</strong></span>
                                     <span>H: <strong id="ohlc-high" class="text-success">--</strong></span>
                                     <span>L: <strong id="ohlc-low" class="text-danger">--</strong></span>
-                                    <span>C: <strong id="ohlc-close" class="text-white">--</strong></span>
+                                    <span>C: <strong id="ohlc-close" class="terminal-primary-text">--</strong></span>
                                     <span>Vol: <strong id="ohlc-vol" class="text-info">--</strong></span>
                                 </div>
                                 <small class="text-muted">24h Range: <span id="chart-day-range">--</span></small>
@@ -180,15 +180,15 @@
                             <div id="tv-candlestick-chart"></div>
 
                             <!-- Global Watchlist Filter & Grid -->
-                            <div class="mt-3 pt-3 border-top border-secondary">
+                            <div class="mt-3 pt-3 terminal-divider">
                                 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
-                                    <h6 class="mb-0 text-white"><i class="fas fa-globe text-primary me-2"></i>Global Stocks &amp; Indices</h6>
+                                    <h6 class="mb-0 terminal-primary-text"><i class="fas fa-globe text-primary me-2"></i>Global Stocks &amp; Indices</h6>
                                     <div class="btn-group btn-group-sm" id="watchlist-region-tabs">
-                                        <button type="button" class="btn btn-outline-secondary active text-white" data-region="ALL">All</button>
-                                        <button type="button" class="btn btn-outline-secondary text-white" data-region="US">US</button>
-                                        <button type="button" class="btn btn-outline-secondary text-white" data-region="Europe">Europe</button>
-                                        <button type="button" class="btn btn-outline-secondary text-white" data-region="Asia">Asia</button>
-                                        <button type="button" class="btn btn-outline-secondary text-white" data-region="Indices">Indices</button>
+                                        <button type="button" class="btn terminal-filter-btn active" data-region="ALL">All</button>
+                                        <button type="button" class="btn terminal-filter-btn" data-region="US">US</button>
+                                        <button type="button" class="btn terminal-filter-btn" data-region="Europe">Europe</button>
+                                        <button type="button" class="btn terminal-filter-btn" data-region="Asia">Asia</button>
+                                        <button type="button" class="btn terminal-filter-btn" data-region="Indices">Indices</button>
                                     </div>
                                 </div>
                                 <div class="watchlist-grid" id="global-watchlist-grid">
@@ -202,7 +202,7 @@
                     <div class="col-lg-4">
                         <div class="prediction-desk-card p-3 p-md-4 shadow-sm h-100 d-flex flex-column">
                             <div class="d-flex justify-content-between align-items-center mb-2">
-                                <h5 class="mb-0 text-white fw-bold"><i class="fas fa-bolt text-warning me-2"></i>Daily Market Call</h5>
+                                <h5 class="mb-0 terminal-primary-text fw-bold"><i class="fas fa-bolt text-warning me-2"></i>Daily Market Call</h5>
                                 <span class="badge bg-primary" id="prediction-mode-badge">24H CALL</span>
                             </div>
                             <p class="small text-muted mb-3">
@@ -212,19 +212,19 @@
                             <!-- Stats Strip -->
                             <div class="row g-2 mb-3 text-center">
                                 <div class="col-4">
-                                    <div class="p-2 rounded bg-dark border border-secondary">
+                                    <div class="p-2 rounded prediction-subpanel">
                                         <small class="text-muted d-block">Capital</small>
-                                        <strong class="text-white" id="call-active-capital">$0.00</strong>
+                                        <strong class="terminal-primary-text" id="call-active-capital">$0.00</strong>
                                     </div>
                                 </div>
                                 <div class="col-4">
-                                    <div class="p-2 rounded bg-dark border border-secondary">
+                                    <div class="p-2 rounded prediction-subpanel">
                                         <small class="text-muted d-block">Win Payout</small>
                                         <strong class="text-success" id="call-payout-rate">5.0%</strong>
                                     </div>
                                 </div>
                                 <div class="col-4">
-                                    <div class="p-2 rounded bg-dark border border-secondary">
+                                    <div class="p-2 rounded prediction-subpanel">
                                         <small class="text-muted d-block">Win Rate</small>
                                         <strong class="text-info" id="call-win-rate">0%</strong>
                                     </div>
@@ -232,26 +232,26 @@
                             </div>
 
                             <!-- Active 24h Prediction Tracker (shown when user has an active call) -->
-                            <div id="active-prediction-box" class="alert bg-dark border border-primary text-white mb-3" hidden>
+                            <div id="active-prediction-box" class="alert prediction-subpanel border-primary terminal-primary-text mb-3" hidden>
                                 <div class="d-flex justify-content-between align-items-center mb-1">
                                     <span class="fw-bold" id="active-call-title">AAPL • HIGHER</span>
                                     <span class="badge" id="active-call-live-status">TRACKING</span>
                                 </div>
                                 <div class="small text-muted mb-2">
-                                    Entry: <strong class="text-white" id="active-call-entry">$0.00</strong> &rarr;
-                                    Now: <strong class="text-white" id="active-call-current">$0.00</strong>
+                                    Entry: <strong class="terminal-primary-text" id="active-call-entry">$0.00</strong> &rarr;
+                                    Now: <strong class="terminal-primary-text" id="active-call-current">$0.00</strong>
                                 </div>
                                 <div class="d-flex justify-content-between align-items-center">
                                     <small class="text-warning"><i class="far fa-clock me-1"></i><span id="active-call-countdown">24h 00m 00s</span></small>
-                                    <button type="button" class="btn btn-sm btn-outline-light" id="settle-call-btn" hidden>Settle Now</button>
+                                    <button type="button" class="btn btn-sm btn-outline-primary" id="settle-call-btn" hidden>Settle Now</button>
                                 </div>
                             </div>
 
                             <!-- Place New Prediction Form -->
-                            <div id="new-prediction-box" class="p-3 rounded bg-dark border border-secondary mb-3">
+                            <div id="new-prediction-box" class="p-3 rounded prediction-subpanel mb-3">
                                 <div class="d-flex justify-content-between align-items-center mb-2">
                                     <span class="small text-muted">Selected Asset</span>
-                                    <strong class="text-white" id="call-selected-asset">AAPL ($--.-- )</strong>
+                                    <strong class="terminal-primary-text" id="call-selected-asset">AAPL ($--.-- )</strong>
                                 </div>
                                 <div class="d-flex justify-content-between align-items-center mb-3">
                                     <span class="small text-muted">Est. 24h Profit on Win</span>
@@ -259,20 +259,20 @@
                                 </div>
                                 <div class="d-grid gap-2">
                                     <button type="button" class="btn btn-success prediction-call-btn" id="btn-predict-high">
-                                        <i class="fas fa-arrow-trend-up fa-arrow-up me-2"></i>PREDICT HIGHER (BULLISH)
+                                        <i class="fas fa-arrow-up me-2"></i>PREDICT HIGHER (BULLISH)
                                     </button>
                                     <button type="button" class="btn btn-danger prediction-call-btn" id="btn-predict-low">
                                         <i class="fas fa-arrow-down me-2"></i>PREDICT LOWER (BEARISH)
                                     </button>
                                 </div>
                                 <div id="call-practice-notice" class="small text-warning mt-2" hidden>
-                                    <i class="fas fa-info-circle me-1"></i>Practice Mode: <a href="invest.html" class="text-info text-decoration-underline">Activate a trading tier</a> to earn real USD profits.
+                                    <i class="fas fa-info-circle me-1"></i>Practice Mode: <a href="invest.html" class="text-primary text-decoration-underline">Activate a trading tier</a> to earn real USD profits.
                                 </div>
                             </div>
 
                             <!-- Recent Market Calls -->
                             <div class="mt-auto">
-                                <h6 class="text-white small text-uppercase text-muted mb-2">Recent Market Calls</h6>
+                                <h6 class="small text-uppercase text-muted mb-2">Recent Market Calls</h6>
                                 <div class="prediction-history-list" id="prediction-history-list">
                                     <p class="small text-muted mb-0">No market calls placed yet.</p>
                                 </div>
@@ -418,7 +418,7 @@
                             <select id="withdraw-saved-wallet" class="form-control mt-2">
                                 <option value="">Use a saved wallet</option>
                             </select>
-                            <small class="text-muted"><a href="profile.html">Manage saved crypto wallets in your Profile.</a></small>
+                            <small class="text-muted"><a href="profile.html">Manage saved crypto wallets in Settings.</a></small>
                         </div>
                         <div class="mb-3" id="withdraw-mobile-fields" hidden>
                             <label class="form-label" for="withdraw-mobile-phone">Mobile Money Number</label>
@@ -429,7 +429,7 @@
                                 <option value="">Use a saved mobile-money account</option>
                             </select>
                             <div class="mt-3 p-2 bg-light rounded text-primary" id="withdraw-mobile-fx-summary">Enter a withdrawal amount to see the approximate Ghana cedi value.</div>
-                            <small class="text-muted"><a href="profile.html">Manage saved mobile-money accounts in your Profile.</a></small>
+                            <small class="text-muted"><a href="profile.html">Manage saved mobile-money accounts in Settings.</a></small>
                         </div>
                     </div>
                     <div class="modal-footer">

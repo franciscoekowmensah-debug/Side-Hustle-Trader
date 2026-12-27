@@ -36,29 +36,47 @@
             .replace(/"/g, '&quot;');
     }
 
+    function isDarkMode() {
+        return document.body.classList.contains('dark-mode') || localStorage.getItem('sht_theme') === 'dark';
+    }
+
+    function getChartThemeOptions() {
+        const dark = isDarkMode();
+        return {
+            layout: {
+                background: { color: dark ? '#0d1117' : '#ffffff' },
+                textColor: dark ? '#8b949e' : '#4b5563'
+            },
+            grid: {
+                vertLines: { color: dark ? '#1b222c' : '#f1f5f9' },
+                horzLines: { color: dark ? '#1b222c' : '#f1f5f9' }
+            },
+            rightPriceScale: {
+                borderColor: dark ? '#30363d' : '#e2e8f0'
+            },
+            timeScale: {
+                borderColor: dark ? '#30363d' : '#e2e8f0',
+                timeVisible: true,
+                secondsVisible: false
+            }
+        };
+    }
+
     function initChart() {
         const container = document.getElementById('tv-candlestick-chart');
         if (!container || typeof window.LightweightCharts === 'undefined') return;
 
+        const themeOpts = getChartThemeOptions();
         state.chart = window.LightweightCharts.createChart(container, {
-            layout: {
-                background: { color: '#0d1117' },
-                textColor: '#8b949e'
-            },
-            grid: {
-                vertLines: { color: '#1b222c' },
-                horzLines: { color: '#1b222c' }
-            },
+            ...themeOpts,
             crosshair: {
                 mode: window.LightweightCharts.CrosshairMode.Normal
-            },
-            rightPriceScale: {
-                borderColor: '#30363d'
-            },
-            timeScale: {
-                borderColor: '#30363d',
-                timeVisible: true,
-                secondsVisible: false
+            }
+        });
+
+        window.addEventListener('sht:theme-change', () => {
+            if (state.chart) {
+                state.chart.applyOptions(getChartThemeOptions());
             }
         });
 
@@ -245,13 +263,13 @@
             return `
                 <button type="button" class="watchlist-item ${activeCls}" data-symbol="${escapeText(q.symbol)}">
                     <div class="d-flex justify-content-between align-items-center">
-                        <strong class="text-white small">${escapeText(q.symbol)}</strong>
+                        <strong class="terminal-primary-text small">${escapeText(q.symbol)}</strong>
                         <span class="badge ${up ? 'bg-success' : 'bg-danger'} bg-opacity-25 ${up ? 'text-success' : 'text-danger'}" style="font-size:0.7rem;">
                             ${up ? '+' : ''}${Number(q.changePercent).toFixed(2)}%
                         </span>
                     </div>
                     <div class="text-muted text-truncate" style="font-size:0.72rem;">${escapeText(q.name)}</div>
-                    <div class="text-light fw-semibold small mt-1">$${fmtPrice(q.price)}</div>
+                    <div class="terminal-primary-text fw-semibold small mt-1">$${fmtPrice(q.price)}</div>
                 </button>
             `;
         }).join('');
@@ -437,9 +455,9 @@
                     : '<span class="text-info">24h</span>';
             const practiceTag = p.is_practice ? ' <span class="badge bg-dark border border-secondary text-muted">Practice</span>' : '';
             return `
-                <div class="d-flex justify-content-between align-items-center py-2 border-bottom border-secondary small">
+                <div class="d-flex justify-content-between align-items-center py-2 terminal-history-row small">
                     <div>
-                        <strong class="text-white">${escapeText(p.symbol)}</strong>
+                        <strong class="terminal-primary-text">${escapeText(p.symbol)}</strong>
                         <span class="${p.direction === 'HIGH' ? 'text-success' : 'text-danger'} fw-semibold">${escapeText(p.direction)}</span>${practiceTag}
                         <div class="text-muted" style="font-size:0.75rem;">
                             Entry $${fmtPrice(p.entry_price)}${p.exit_price ? ` &rarr; Exit $${fmtPrice(p.exit_price)}` : ''}
@@ -541,8 +559,9 @@
         loadCandles(state.selectedSymbol, state.interval);
         loadPredictions();
 
-        setInterval(refreshQuotes, 5000);
-        setInterval(() => loadCandles(state.selectedSymbol, state.interval), 20000);
+        const lowData = localStorage.getItem('sht_low_data') === 'true';
+        setInterval(refreshQuotes, lowData ? 30000 : 5000);
+        setInterval(() => loadCandles(state.selectedSymbol, state.interval), lowData ? 60000 : 20000);
         setInterval(updateCountdown, 1000);
     });
 })();

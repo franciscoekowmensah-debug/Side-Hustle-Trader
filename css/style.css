@@ -1441,22 +1441,49 @@
 }
 
 .market-terminal-card {
-    background: #0d1117;
-    color: #e6edf3;
-    border: 1px solid #21262d;
+    background: #ffffff;
+    color: #111827;
+    border: 1px solid #e2e8f0;
     border-radius: 12px;
 }
 
-.market-terminal-card .text-muted {
-    color: #8b949e !important;
+.market-terminal-card .text-muted,
+.prediction-desk-card .text-muted {
+    color: #6b7280 !important;
+}
+
+.terminal-primary-text {
+    color: #111827;
+}
+
+.terminal-divider {
+    border-top: 1px solid #e2e8f0;
+}
+
+.terminal-history-row {
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.terminal-filter-btn {
+    background: #f8fafc;
+    color: #334155;
+    border: 1px solid #cbd5e1;
+}
+
+.terminal-filter-btn:hover,
+.terminal-filter-btn.active {
+    background: #0d6efd;
+    color: #ffffff;
+    border-color: #0d6efd;
 }
 
 .ohlc-bar {
-    background: #161b22;
-    border: 1px solid #21262d;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
     border-radius: 8px;
     font-family: 'Roboto Mono', monospace, sans-serif;
     font-size: 0.82rem;
+    color: #334155;
 }
 
 #tv-candlestick-chart {
@@ -1464,7 +1491,8 @@
     height: 410px;
     border-radius: 8px;
     overflow: hidden;
-    background: #0d1117;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
 }
 
 @media (max-width: 767.98px) {
@@ -1482,8 +1510,8 @@
 }
 
 .watchlist-item {
-    background: #161b22;
-    border: 1px solid #21262d;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
     border-radius: 8px;
     padding: 0.55rem 0.7rem;
     cursor: pointer;
@@ -1493,24 +1521,25 @@
 
 .watchlist-item:hover {
     border-color: #388bfd;
-    background: #1c2330;
+    background: #eff6ff;
 }
 
 .watchlist-item.active {
-    border-color: #388bfd;
-    background: #192638;
-    box-shadow: 0 0 0 1px rgba(56, 139, 253, 0.35);
+    border-color: #0d6efd;
+    background: #eff6ff;
+    box-shadow: 0 0 0 1px rgba(13, 110, 253, 0.3);
 }
 
 .prediction-desk-card {
-    background: #11161f;
-    color: #e6edf3;
-    border: 1px solid #21262d;
+    background: #ffffff;
+    color: #111827;
+    border: 1px solid #e2e8f0;
     border-radius: 12px;
 }
 
-.prediction-desk-card .text-muted {
-    color: #8b949e !important;
+.prediction-subpanel {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
 }
 
 .prediction-call-btn {
@@ -1647,4 +1676,193 @@
 
 .modal-backdrop.show {
     backdrop-filter: blur(5px);
+}
+
+
+/*** Full App Dark Mode & Text Size Preferences ***/
+body.text-size-compact {
+    font-size: 0.9rem;
+}
+
+body.text-size-large {
+    font-size: 1.08rem;
+}
+
+body.dark-mode {
+    background-color: #0b0f17 !important;
+    color: #e6edf3 !important;
+}
+
+body.dark-mode .bg-white,
+body.dark-mode .bg-light,
+body.dark-mode .card,
+body.dark-mode .accordion-item,
+body.dark-mode .list-group-item,
+body.dark-mode .modal-content,
+body.dark-mode .dropdown-menu {
+    background-color: #161b22 !important;
+    color: #e6edf3 !important;
+    border-color: #21262d !important;
+}
+
+body.dark-mode .accordion-button {
+    background-color: #1c222b !important;
+    color: #e6edf3 !important;
+}
+
+body.dark-mode .accordion-button:not(.collapsed) {
+    background-color: #1f2937 !important;
+    color: #60a5fa !important;
+}
+
+body.dark-mode .text-dark,
+body.dark-mode h1, body.dark-mode h2, body.dark-mode h3,
+body.dark-mode h4, body.dark-mode h5, body.dark-mode h6 {
+    color: #f3f4f6 !important;
+}
+
+body.dark-mode .text-muted,
+body.dark-mode .text-secondary {
+    color: #9ca3af !important;
+}
+
+body.dark-mode .alert-warning {
+    background-color: rgba(245, 158, 11, 0.16) !important;
+    border-color: rgba(245, 158, 11, 0.4) !important;
+    color: #fde68a !important;
+}
+
+body.dark-mode .alert-warning .text-dark,
+body.dark-mode .alert-warning strong,
+body.dark-mode .alert-warning small {
+    color: #fef3c7 !important;
+}
+
+body.dark-mode .alert-info {
+    background-color: rgba(56, 189, 248, 0.15) !important;
+    border-color: rgba(56, 189, 248, 0.35) !important;
+    color: #bae6fd !important;
+}
+
+body.dark-mode .alert-info .text-dark,
+body.dark-mode .alert-info strong,
+body.dark-mode .alert-info small {
+    color: #e0f2fe !important;
+}
+
+body.dark-mode .alert-success {
+    background-color: rgba(34, 197, 94, 0.15) !important;
+    border-color: rgba(34, 197, 94, 0.35) !important;
+    color: #bbf7d0 !important;
+}
+
+body.dark-mode .alert-danger {
+    background-color: rgba(239, 68, 68, 0.15) !important;
+    border-color: rgba(239, 68, 68, 0.35) !important;
+    color: #fecaca !important;
+}
+
+body.dark-mode .form-control,
+body.dark-mode .form-select,
+body.dark-mode .input-group-text {
+    background-color: #0d1117 !important;
+    color: #e6edf3 !important;
+    border-color: #30363d !important;
+}
+
+body.dark-mode .dropdown-item {
+    color: #e6edf3 !important;
+}
+
+body.dark-mode .dropdown-item:hover {
+    background-color: #1f2937 !important;
+}
+
+body.dark-mode .navbar.bg-white {
+    background-color: #11161f !important;
+}
+
+body.dark-mode .navbar-light .navbar-nav .nav-link,
+body.dark-mode .navbar-dark .navbar-nav .nav-link {
+    color: #e6edf3 !important;
+}
+
+body.dark-mode .mobile-bottom-nav {
+    background-color: #11161f !important;
+    border-top-color: #21262d !important;
+}
+
+body.dark-mode .mobile-bottom-nav__link {
+    color: #9ca3af !important;
+}
+
+body.dark-mode .mobile-bottom-nav__link.is-active {
+    color: #60a5fa !important;
+}
+
+/* Dark Mode Trading Monitor & Daily Market Call */
+body.dark-mode .market-terminal-card,
+body.dark-mode #tv-candlestick-chart {
+    background: #0d1117 !important;
+    color: #e6edf3 !important;
+    border-color: #21262d !important;
+}
+
+body.dark-mode .prediction-desk-card {
+    background: #11161f !important;
+    color: #e6edf3 !important;
+    border-color: #21262d !important;
+}
+
+body.dark-mode .terminal-primary-text {
+    color: #f3f4f6 !important;
+}
+
+body.dark-mode .ohlc-bar,
+body.dark-mode .watchlist-item,
+body.dark-mode .prediction-subpanel {
+    background: #161b22 !important;
+    border-color: #21262d !important;
+    color: #e6edf3 !important;
+}
+
+body.dark-mode .watchlist-item:hover {
+    background: #1c2330 !important;
+    border-color: #388bfd !important;
+}
+
+body.dark-mode .watchlist-item.active {
+    background: #192638 !important;
+    border-color: #388bfd !important;
+}
+
+body.dark-mode .terminal-divider,
+body.dark-mode .terminal-history-row {
+    border-color: #21262d !important;
+}
+
+body.dark-mode .terminal-filter-btn {
+    background: #161b22;
+    color: #e6edf3;
+    border-color: #30363d;
+}
+
+body.dark-mode .terminal-filter-btn.active,
+body.dark-mode .terminal-filter-btn:hover {
+    background: #0d6efd;
+    color: #ffffff;
+    border-color: #0d6efd;
+}
+
+/* App Lock Overlay */
+.app-lock-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(12px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
 }

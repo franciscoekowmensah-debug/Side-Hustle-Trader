@@ -115,12 +115,16 @@ function establishSession(req, userId, callback) {
 }
 
 // Route guard middleware for secure static pages
-const securePages = ['/home.html', '/profile.html', '/invest.html', '/invite.html', '/admin.html'];
+const securePages = ['/home.html', '/profile.html', '/settings.html', '/invest.html', '/invite.html', '/admin.html'];
 app.use((req, res, next) => {
     const isSecurePath = securePages.some(page => req.path.endsWith(page) || req.path === page);
     
     if (isSecurePath && !req.session.userId) {
         return res.redirect('/login.html');
+    }
+
+    if (req.path === '/settings.html' || req.path.endsWith('/settings.html')) {
+        return res.sendFile(path.join(__dirname, 'profile.html'));
     }
     
     if (req.path.endsWith('/login.html') && req.session.userId) {

@@ -117,7 +117,13 @@ let mainF = (e) => {
         termsModal.setAttribute('aria-hidden', 'true');
     };
 
-    termsLink.addEventListener('click', () => {
+    termsLink.addEventListener('click', async () => {
+        try {
+            await window.loadLegalDocuments();
+        } catch (error) {
+            console.error('Failed to load legal documents.', error);
+            showToast('Unable to load legal documents. Please try again.', 'error');
+        }
         termsModal.classList.add('is-open');
         termsModal.setAttribute('aria-hidden', 'false');
     });
@@ -138,7 +144,13 @@ let mainF = (e) => {
         privacyModal.setAttribute('aria-hidden', 'true');
     };
 
-    privacyLink.addEventListener('click', () => {
+    privacyLink.addEventListener('click', async () => {
+        try {
+            await window.loadLegalDocuments();
+        } catch (error) {
+            console.error('Failed to load legal documents.', error);
+            showToast('Unable to load legal documents. Please try again.', 'error');
+        }
         privacyModal.classList.add('is-open');
         privacyModal.setAttribute('aria-hidden', 'false');
     });

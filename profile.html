@@ -111,10 +111,10 @@
         <div class="container-fluid bg-breadcrumb">
             <div class="bg-breadcrumb-single"></div>
             <div class="container text-center py-5" style="max-width: 900px;">
-                <h4 class="text-white display-4 mb-4 wow fadeInDown" data-wow-delay="0.1s">Profile</h4>
+                <h4 class="text-white display-4 mb-4 wow fadeInDown" data-wow-delay="0.1s">Settings</h4>
                 <ol class="breadcrumb justify-content-center mb-0 wow fadeInDown" data-wow-delay="0.3s">
                     <li class="breadcrumb-item"><a href="home.html">Home</a></li>
-                    <li class="breadcrumb-item active text-primary">User</li>
+                    <li class="breadcrumb-item active text-primary">Settings</li>
                 </ol>    
             </div>
         </div>
@@ -126,14 +126,15 @@
                 <div class="row g-4 justify-content-center">
                     <div class="col-lg-8 mx-auto wow fadeInLeft" data-wow-delay="0.1s">
                         <div class="pb-4 text-center text-lg-start">
-                            <h4 class="text-primary">Profile</h4>
-                            <h1 class="display-5 mb-0">Account Settings</h1>
+                            <h4 class="text-primary">App Preferences &amp; Account</h4>
+                            <h1 class="display-5 mb-0">Settings</h1>
                         </div>
                        <div class="accordion bg-light rounded p-3 p-md-4 shadow-sm" id="accordionExample">
+                            <div class="px-2 pt-1 pb-2 text-uppercase small fw-bold text-primary">Account &amp; Billing</div>
                             <div class="accordion-item border-0 mb-3 rounded overflow-hidden">
                                 <h2 class="accordion-header" id="headingOne">
                                     <button class="accordion-button text-dark fs-5 fw-bold rounded-top ui-hit-target" type="button" data-bs-toggle="collapse" data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne">
-                                        Identity Info
+                                        <i class="fas fa-user-circle text-primary me-2"></i>Profile &amp; Sign-In
                                     </button>
                                 </h2>
                                 <div id="collapseOne" class="accordion-collapse collapse show" aria-labelledby="headingOne" data-bs-parent="#accordionExample">
@@ -546,25 +547,314 @@
                                 </div>
                             </div>
 
-                            <div class="accordion-item border-0 mb-0 rounded overflow-hidden">
+                            <div class="accordion-item border-0 mb-3 rounded overflow-hidden">
                                 <h2 class="accordion-header" id="headingSecurity">
                                     <button class="accordion-button collapsed text-dark fs-5 fw-bold rounded-top ui-hit-target" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSecurity" aria-expanded="false" aria-controls="collapseSecurity">
-                                        Security
+                                        <i class="fas fa-lock text-primary me-2"></i>Security &amp; App Lock
                                     </button>
                                 </h2>
                                 <div id="collapseSecurity" class="accordion-collapse collapse" aria-labelledby="headingSecurity" data-bs-parent="#accordionExample">
                                     <div class="accordion-body p-4">
+                                        <h5>App Lock / PIN Authentication</h5>
+                                        <p class="text-muted small">Require a 4-digit PIN before accessing your dashboard and settings on this device.</p>
+                                        <div class="row g-3 align-items-end mb-4">
+                                            <div class="col-sm-5">
+                                                <div class="form-check form-switch">
+                                                    <input class="form-check-input" type="checkbox" id="setting-pin-enabled">
+                                                    <label class="form-check-label fw-semibold" for="setting-pin-enabled">Require App PIN Lock</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-4">
+                                                <label class="form-label small" for="setting-pin-code">4-Digit PIN</label>
+                                                <input type="password" inputmode="numeric" maxlength="4" pattern="\d{4}" class="form-control" id="setting-pin-code" placeholder="e.g. 1234">
+                                            </div>
+                                            <div class="col-sm-3">
+                                                <button type="button" id="save-pin-btn" class="btn btn-outline-primary rounded-pill w-100 ui-hit-target">Save PIN</button>
+                                            </div>
+                                        </div>
+                                        <hr>
                                         <h5>Change Password</h5>
                                         <form id="profile-change-password-form">
                                             <div class="mb-3"><label class="form-label" for="profile-current-password">Current Password</label><input type="password" class="form-control" id="profile-current-password" required></div>
                                             <div class="mb-3"><label class="form-label" for="profile-new-password">New Password</label><input type="password" class="form-control" id="profile-new-password" minlength="4" required></div>
                                             <div class="mb-3"><label class="form-label" for="profile-confirm-password">Confirm New Password</label><input type="password" class="form-control" id="profile-confirm-password" minlength="4" required></div>
-                                            <button type="submit" class="btn btn-primary rounded-pill py-2 px-4">Change Password</button>
+                                            <button type="submit" class="btn btn-primary rounded-pill py-2 px-4 ui-hit-target">Change Password</button>
                                         </form>
+                                        <hr>
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                                            <div>
+                                                <h6 class="mb-0">Sign Out</h6>
+                                                <small class="text-muted">End your current session on this browser.</small>
+                                            </div>
+                                            <button type="button" id="settings-signout-btn" class="btn btn-outline-secondary rounded-pill px-4 ui-hit-target">Sign Out</button>
+                                        </div>
                                         <hr>
                                         <h5 class="text-danger">Delete Account</h5>
                                         <p class="text-muted">Deleting your account permanently removes your profile, investments, wallets, and transaction history.</p>
-                                        <button type="button" id="delete-account-btn" class="btn btn-outline-danger rounded-pill py-2 px-4">Delete My Account</button>
+                                        <button type="button" id="delete-account-btn" class="btn btn-outline-danger rounded-pill py-2 px-4 ui-hit-target">Delete My Account</button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Notifications, Sound & Haptics -->
+                            <div class="px-2 pt-3 pb-2 text-uppercase small fw-bold text-primary">Notifications, Sound &amp; Haptics</div>
+                            <div class="accordion-item border-0 mb-3 rounded overflow-hidden">
+                                <h2 class="accordion-header" id="headingNotifications">
+                                    <button class="accordion-button collapsed text-dark fs-5 fw-bold rounded-top ui-hit-target" type="button" data-bs-toggle="collapse" data-bs-target="#collapseNotifications" aria-expanded="false" aria-controls="collapseNotifications">
+                                        <i class="fas fa-bell text-primary me-2"></i>Push Alerts, Sound &amp; Vibration
+                                    </button>
+                                </h2>
+                                <div id="collapseNotifications" class="accordion-collapse collapse" aria-labelledby="headingNotifications" data-bs-parent="#accordionExample">
+                                    <div class="accordion-body p-4">
+                                        <div class="d-flex justify-content-between align-items-center mb-3">
+                                            <div>
+                                                <div class="fw-semibold">Browser Push Notifications</div>
+                                                <small class="text-muted">Receive real-time alerts when 24h Market Calls settle or deposits clear.</small>
+                                            </div>
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input" type="checkbox" id="setting-push-enabled">
+                                            </div>
+                                        </div>
+                                        <div class="row g-2 mb-3">
+                                            <div class="col-sm-6">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="setting-cat-calls" checked>
+                                                    <label class="form-check-label" for="setting-cat-calls">Market Call Results</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="setting-cat-billing" checked>
+                                                    <label class="form-check-label" for="setting-cat-billing">Deposits &amp; Withdrawals</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="setting-cat-security" checked>
+                                                    <label class="form-check-label" for="setting-cat-security">Security &amp; Support</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-6">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox" id="setting-cat-promos" checked>
+                                                    <label class="form-check-label" for="setting-cat-promos">Promotions &amp; Updates</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="p-3 rounded border mb-4">
+                                            <div class="form-check form-switch mb-2">
+                                                <input class="form-check-input" type="checkbox" id="setting-quiet-enabled">
+                                                <label class="form-check-label fw-semibold" for="setting-quiet-enabled">Quiet Hours (Mute push alerts)</label>
+                                            </div>
+                                            <div class="row g-2">
+                                                <div class="col-6">
+                                                    <label class="form-label small" for="setting-quiet-start">From</label>
+                                                    <input type="time" class="form-control" id="setting-quiet-start" value="22:00">
+                                                </div>
+                                                <div class="col-6">
+                                                    <label class="form-label small" for="setting-quiet-end">To</label>
+                                                    <input type="time" class="form-control" id="setting-quiet-end" value="07:00">
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <hr>
+                                        <h6>Sound &amp; Vibration</h6>
+                                        <div class="row g-3 align-items-end">
+                                            <div class="col-sm-4">
+                                                <div class="form-check form-switch">
+                                                    <input class="form-check-input" type="checkbox" id="setting-sound-enabled" checked>
+                                                    <label class="form-check-label" for="setting-sound-enabled">In-App Sounds</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-4">
+                                                <label class="form-label small" for="setting-alert-tone">Alert Tone</label>
+                                                <select class="form-select" id="setting-alert-tone">
+                                                    <option value="chime">Chime</option>
+                                                    <option value="subtle">Subtle Ping</option>
+                                                    <option value="classic">Classic Bell</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-sm-4">
+                                                <button type="button" id="test-sound-btn" class="btn btn-outline-primary rounded-pill w-100 ui-hit-target">Test Sound</button>
+                                            </div>
+                                            <div class="col-12">
+                                                <div class="form-check form-switch">
+                                                    <input class="form-check-input" type="checkbox" id="setting-haptics-enabled" checked>
+                                                    <label class="form-check-label" for="setting-haptics-enabled">Haptic Feedback (Vibration on supported devices)</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Appearance & Behavior -->
+                            <div class="px-2 pt-3 pb-2 text-uppercase small fw-bold text-primary">Appearance &amp; Behavior</div>
+                            <div class="accordion-item border-0 mb-3 rounded overflow-hidden">
+                                <h2 class="accordion-header" id="headingAppearance">
+                                    <button class="accordion-button collapsed text-dark fs-5 fw-bold rounded-top ui-hit-target" type="button" data-bs-toggle="collapse" data-bs-target="#collapseAppearance" aria-expanded="false" aria-controls="collapseAppearance">
+                                        <i class="fas fa-palette text-primary me-2"></i>Theme, Layout &amp; Language
+                                    </button>
+                                </h2>
+                                <div id="collapseAppearance" class="accordion-collapse collapse" aria-labelledby="headingAppearance" data-bs-parent="#accordionExample">
+                                    <div class="accordion-body p-4">
+                                        <div class="d-flex justify-content-between align-items-center mb-4 p-3 rounded border">
+                                            <div>
+                                                <div class="fw-bold">Dark Mode</div>
+                                                <small class="text-muted">Switch the entire app, Trading Monitor, and Daily Market Call between crisp White and Dark themes.</small>
+                                            </div>
+                                            <div class="form-check form-switch fs-4 mb-0">
+                                                <input class="form-check-input" type="checkbox" id="setting-dark-mode">
+                                            </div>
+                                        </div>
+                                        <div class="row g-3 mb-4">
+                                            <div class="col-md-4">
+                                                <label class="form-label fw-semibold" for="setting-text-size">Text Size</label>
+                                                <select class="form-select" id="setting-text-size">
+                                                    <option value="compact">Compact</option>
+                                                    <option value="default" selected>Default</option>
+                                                    <option value="large">Large</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label class="form-label fw-semibold" for="setting-time-format">Time Format</label>
+                                                <select class="form-select" id="setting-time-format">
+                                                    <option value="12h">12-hour (AM/PM)</option>
+                                                    <option value="24h">24-hour</option>
+                                                </select>
+                                            </div>
+                                            <div class="col-md-4">
+                                                <label class="form-label fw-semibold" for="setting-language">App Language</label>
+                                                <select class="form-select" id="setting-language">
+                                                    <option value="en">English</option>
+                                                    <option value="fr">Français</option>
+                                                    <option value="es">Español</option>
+                                                    <option value="ak">Twi / Akan</option>
+                                                </select>
+                                            </div>
+                                        </div>
+                                        <h6>Dashboard Sections</h6>
+                                        <div class="row g-2 mb-3">
+                                            <div class="col-sm-4">
+                                                <div class="form-check form-switch">
+                                                    <input class="form-check-input" type="checkbox" id="setting-show-ticker" checked>
+                                                    <label class="form-check-label" for="setting-show-ticker">Live Market Ticker</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-4">
+                                                <div class="form-check form-switch">
+                                                    <input class="form-check-input" type="checkbox" id="setting-show-watchlist" checked>
+                                                    <label class="form-check-label" for="setting-show-watchlist">Global Watchlist</label>
+                                                </div>
+                                            </div>
+                                            <div class="col-sm-4">
+                                                <div class="form-check form-switch">
+                                                    <input class="form-check-input" type="checkbox" id="setting-show-history" checked>
+                                                    <label class="form-check-label" for="setting-show-history">Tx History Cards</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <hr>
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <div class="fw-semibold">Default Links &amp; Actions</div>
+                                                <small class="text-muted">Open external links (Telegram, market sources) in a new browser tab.</small>
+                                            </div>
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input" type="checkbox" id="setting-external-newtab" checked>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Privacy, Permissions & Data -->
+                            <div class="px-2 pt-3 pb-2 text-uppercase small fw-bold text-primary">Privacy, Permissions &amp; Data</div>
+                            <div class="accordion-item border-0 mb-3 rounded overflow-hidden">
+                                <h2 class="accordion-header" id="headingPrivacy">
+                                    <button class="accordion-button collapsed text-dark fs-5 fw-bold rounded-top ui-hit-target" type="button" data-bs-toggle="collapse" data-bs-target="#collapsePrivacy" aria-expanded="false" aria-controls="collapsePrivacy">
+                                        <i class="fas fa-user-shield text-primary me-2"></i>Permissions, Storage &amp; Data Usage
+                                    </button>
+                                </h2>
+                                <div id="collapsePrivacy" class="accordion-collapse collapse" aria-labelledby="headingPrivacy" data-bs-parent="#accordionExample">
+                                    <div class="accordion-body p-4">
+                                        <h6>Device Permissions</h6>
+                                        <div id="device-permissions-list" class="list-group mb-4">
+                                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                                <span>Notifications</span>
+                                                <span class="badge bg-secondary" id="perm-status-notifications">Checking...</span>
+                                            </div>
+                                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                                <span>Camera (Proof capture)</span>
+                                                <span class="badge bg-secondary" id="perm-status-camera">Checking...</span>
+                                            </div>
+                                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                                <span>Microphone</span>
+                                                <span class="badge bg-secondary" id="perm-status-microphone">Checking...</span>
+                                            </div>
+                                            <div class="list-group-item d-flex justify-content-between align-items-center">
+                                                <span>Location</span>
+                                                <span class="badge bg-secondary" id="perm-status-geolocation">Checking...</span>
+                                            </div>
+                                        </div>
+                                        <h6>Storage &amp; Cache</h6>
+                                        <p class="small text-muted mb-2" id="storage-usage-summary">Inspecting local browser storage...</p>
+                                        <div class="d-flex flex-wrap gap-2 mb-4">
+                                            <button type="button" id="clear-cache-btn" class="btn btn-outline-primary rounded-pill px-3 ui-hit-target">Clear Cached Data</button>
+                                            <button type="button" id="reset-local-settings-btn" class="btn btn-outline-danger rounded-pill px-3 ui-hit-target">Reset Local Preferences</button>
+                                        </div>
+                                        <hr>
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <div>
+                                                <div class="fw-semibold">Low Data Mode (Restrict Background Polling)</div>
+                                                <small class="text-muted">Slows live stock quote &amp; notification background refreshes from 5s to 30s.</small>
+                                            </div>
+                                            <div class="form-check form-switch">
+                                                <input class="form-check-input" type="checkbox" id="setting-low-data">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Support, Legal & Lifecycle -->
+                            <div class="px-2 pt-3 pb-2 text-uppercase small fw-bold text-primary">Support, Legal &amp; Lifecycle</div>
+                            <div class="accordion-item border-0 mb-0 rounded overflow-hidden">
+                                <h2 class="accordion-header" id="headingSupportLegal">
+                                    <button class="accordion-button collapsed text-dark fs-5 fw-bold rounded-top ui-hit-target" type="button" data-bs-toggle="collapse" data-bs-target="#collapseSupportLegal" aria-expanded="false" aria-controls="collapseSupportLegal">
+                                        <i class="fas fa-info-circle text-primary me-2"></i>Help, Legal &amp; About App
+                                    </button>
+                                </h2>
+                                <div id="collapseSupportLegal" class="accordion-collapse collapse" aria-labelledby="headingSupportLegal" data-bs-parent="#accordionExample">
+                                    <div class="accordion-body p-4">
+                                        <h6>Help &amp; Feedback</h6>
+                                        <div class="d-flex flex-wrap gap-2 mb-4">
+                                            <button type="button" class="btn btn-primary rounded-pill px-4 ui-hit-target" data-bs-toggle="modal" data-bs-target="#supportModal">Contact Support / Report Bug</button>
+                                            <a href="https://t.me/+EnMud8XFaCQ3ZGI0" target="_blank" rel="noopener noreferrer" class="btn btn-outline-primary rounded-pill px-4 ui-hit-target">Telegram Channel</a>
+                                        </div>
+                                        <h6>Legal &amp; Notices</h6>
+                                        <div class="mb-4">
+                                            <details class="mb-2 p-2 border rounded">
+                                                <summary class="fw-semibold">Terms of Service</summary>
+                                                <div class="small text-muted mt-2 overflow-auto" style="max-height: 50vh;" data-legal-content="terms">Loading Terms and Conditions...</div>
+                                            </details>
+                                            <details class="mb-2 p-2 border rounded">
+                                                <summary class="fw-semibold">Privacy Policy</summary>
+                                                <div class="small text-muted mt-2 overflow-auto" style="max-height: 50vh;" data-legal-content="privacy">Loading Privacy Policy...</div>
+                                            </details>
+                                            <details class="p-2 border rounded">
+                                                <summary class="fw-semibold">Open-Source Notices</summary>
+                                                <p class="small text-muted mt-2 mb-0">Built with TradingView Lightweight Charts (Apache 2.0), Bootstrap 5 (MIT), FontAwesome, Express.js, and SQLite3.</p>
+                                            </details>
+                                        </div>
+                                        <hr>
+                                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                            <div>
+                                                <div class="fw-bold">Side Hustle Trader Web App</div>
+                                                <small class="text-muted">Version 2.4.0 • Build: revamp/stock-market-trading</small>
+                                            </div>
+                                            <a href="about.html" class="btn btn-outline-secondary rounded-pill px-3 ui-hit-target">About Us</a>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -572,6 +862,8 @@
                         </div>
                     </div>
                 </div>
+            </div>
+        </div>
         <!-- Settings End -->
 
         <!-- Footer Start -->
@@ -645,6 +937,7 @@
     <script src="js/toast.js"></script>
     <script src="js/ui-dialogs.js"></script>
     <script src="js/app.js"></script>
+    <script src="js/legal-documents.js"></script>
     <script src="js/profile.js"></script>
     </body>
 

@@ -13,6 +13,10 @@ let profileUsdGhsRate = null;
 const PROFILE_FALLBACK_USD_GHS_RATE = 11.6;
 
 document.addEventListener('DOMContentLoaded', () => {
+    window.loadLegalDocuments().catch(error => {
+        console.error('Failed to load legal documents.', error);
+        showToast('Unable to load legal documents. Please try again.', 'error');
+    });
     loadProfileDetails();
     setupPaymentTypeToggle();
     setupProfileCopyButton('profile-copy-mobile-money-number', 'profile-mobile-money-agent-number');
@@ -524,3 +528,205 @@ function renderWithdrawals(withdrawals) {
 }
 
 window.deletePaymentMethod = deletePaymentMethod;
+
+
+// --- Extended Settings Controls (Theme, PIN Lock, Notifications, Permissions, Storage, Data) ---
+document.addEventListener('DOMContentLoaded', () => {
+    initAppSettingsControls();
+});
+
+function initAppSettingsControls() {
+    // Keep newly opened accordion section visible when a previously open one collapses above it
+    const settingsAccordion = document.getElementById('accordionExample');
+    if (settingsAccordion) {
+        settingsAccordion.addEventListener('shown.bs.collapse', event => {
+            const item = event.target.closest('.accordion-item');
+            if (!item) return;
+            const nav = document.querySelector('.sticky-top');
+            const navOffset = nav ? nav.getBoundingClientRect().height + 16 : 90;
+            const itemTop = item.getBoundingClientRect().top + window.scrollY;
+            if (item.getBoundingClientRect().top < navOffset || item.getBoundingClientRect().top > window.innerHeight * 0.7) {
+                window.scrollTo({ top: Math.max(0, itemTop - navOffset), behavior: 'smooth' });
+            }
+        });
+    }
+
+    const darkToggle = document.getElementById('setting-dark-mode');
+    if (!darkToggle) return;
+
+    // 1. Appearance & Behavior
+    darkToggle.checked = (localStorage.getItem('sht_theme') || 'light') === 'dark';
+    darkToggle.addEventListener('change', () => {
+        localStorage.setItem('sht_theme', darkToggle.checked ? 'dark' : 'light');
+        if (typeof window.applyAppPreferences === 'function') window.applyAppPreferences();
+        window.dispatchEvent(new CustomEvent('sht:theme-change'));
+        showToast(darkToggle.checked ? 'Dark mode enabled.' : 'Light mode enabled.', 'success');
+    });
+
+    const bindSelect = (id, key, defVal, onChange) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.value = localStorage.getItem(key) || defVal;
+        el.addEventListener('change', () => {
+            localStorage.setItem(key, el.value);
+            if (typeof window.applyAppPreferences === 'function') window.applyAppPreferences();
+            if (onChange) onChange(el.value);
+        });
+    };
+
+    const bindSwitch = (id, key, defBool, onChange) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const stored = localStorage.getItem(key);
+        el.checked = stored === null ? defBool : stored === 'true';
+        el.addEventListener('change', () => {
+            localStorage.setItem(key, String(el.checked));
+            if (typeof window.applyAppPreferences === 'function') window.applyAppPreferences();
+            if (onChange) onChange(el.checked);
+        });
+    };
+
+    bindSelect('setting-text-size', 'sht_text_size', 'default', () => showToast('Text size updated.', 'success'));
+    bindSelect('setting-time-format', 'sht_time_format', '12h', () => showToast('Time format saved.', 'success'));
+    bindSelect('setting-language', 'sht_language', 'en', () => showToast('Language preference saved.', 'success'));
+    bindSelect('setting-alert-tone', 'sht_alert_tone', 'chime');
+
+    bindSwitch('setting-show-ticker', 'sht_show_ticker', true);
+    bindSwitch('setting-show-watchlist', 'sht_show_watchlist', true);
+    bindSwitch('setting-show-history', 'sht_show_history', true);
+    bindSwitch('setting-external-newtab', 'sht_external_newtab', true);
+    bindSwitch('setting-low-data', 'sht_low_data', false, val => {
+        showToast(val ? 'Low Data Mode enabled (reduced background polling).' : 'Standard real-time polling restored.', 'info');
+    });
+
+    // 2. Notifications, Sound & Haptics
+    const pushToggle = document.getElementById('setting-push-enabled');
+    if (pushToggle) {
+        pushToggle.checked = typeof Notification !== 'undefined' &&
+            Notification.permission === 'granted' &&
+            localStorage.getItem('sht_push_enabled') !== 'false';
+        pushToggle.addEventListener('change', async () => {
+            if (typeof Notification === 'undefined') {
+                pushToggle.checked = false;
+                showToast('Push notifications are not supported on this browser.', 'warning');
+                return;
+            }
+            if (pushToggle.checked) {
+                const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+                if (perm === 'granted') {
+                    localStorage.setItem('sht_push_enabled', 'true');
+                    showToast('Push notifications enabled!', 'success');
+                } else {
+                    pushToggle.checked = false;
+                    showToast('Browser notification permission denied.', 'warning');
+                }
+            } else {
+                localStorage.setItem('sht_push_enabled', 'false');
+                showToast('Push notifications paused.', 'info');
+            }
+        });
+    }
+
+    bindSwitch('setting-cat-calls', 'sht_cat_calls', true);
+    bindSwitch('setting-cat-billing', 'sht_cat_billing', true);
+    bindSwitch('setting-cat-security', 'sht_cat_security', true);
+    bindSwitch('setting-cat-promos', 'sht_cat_promos', true);
+    bindSwitch('setting-quiet-enabled', 'sht_quiet_enabled', false);
+    bindSelect('setting-quiet-start', 'sht_quiet_start', '22:00');
+    bindSelect('setting-quiet-end', 'sht_quiet_end', '07:00');
+    bindSwitch('setting-sound-enabled', 'sht_sound_enabled', true);
+    bindSwitch('setting-haptics-enabled', 'sht_haptics_enabled', true);
+
+    document.getElementById('test-sound-btn')?.addEventListener('click', () => {
+        if (typeof window.playAppAlertSound === 'function') {
+            window.playAppAlertSound(document.getElementById('setting-alert-tone')?.value);
+        }
+        if (typeof window.triggerAppHaptic === 'function') window.triggerAppHaptic(35);
+    });
+
+    // 3. App Lock / PIN
+    const pinSwitch = document.getElementById('setting-pin-enabled');
+    const pinInput = document.getElementById('setting-pin-code');
+    if (pinSwitch && pinInput) {
+        pinSwitch.checked = localStorage.getItem('sht_pin_enabled') === 'true';
+        if (localStorage.getItem('sht_pin_code')) pinInput.value = localStorage.getItem('sht_pin_code');
+
+        document.getElementById('save-pin-btn')?.addEventListener('click', () => {
+            const pin = pinInput.value.trim();
+            if (pinSwitch.checked && !/^\d{4}$/.test(pin)) {
+                showToast('Enter a valid 4-digit numeric PIN.', 'warning');
+                return;
+            }
+            if (/^\d{4}$/.test(pin)) localStorage.setItem('sht_pin_code', pin);
+            localStorage.setItem('sht_pin_enabled', String(pinSwitch.checked));
+            sessionStorage.setItem('sht_pin_unlocked', 'true');
+            showToast(pinSwitch.checked ? '4-digit App PIN lock enabled.' : 'App PIN lock disabled.', 'success');
+        });
+    }
+
+    document.getElementById('settings-signout-btn')?.addEventListener('click', () => {
+        if (typeof window.logoutUser === 'function') window.logoutUser();
+    });
+
+    // 4. Device Permissions
+    const checkPermission = async (permName, badgeId) => {
+        const badge = document.getElementById(badgeId);
+        if (!badge) return;
+        if (permName === 'notifications') {
+            const state = typeof Notification !== 'undefined' ? Notification.permission : 'unsupported';
+            badge.textContent = state.toUpperCase();
+            badge.className = `badge ${state === 'granted' ? 'bg-success' : state === 'denied' ? 'bg-danger' : 'bg-secondary'}`;
+            return;
+        }
+        if (!navigator.permissions || !navigator.permissions.query) {
+            badge.textContent = 'BROWSER MANAGED';
+            return;
+        }
+        try {
+            const res = await navigator.permissions.query({ name: permName });
+            badge.textContent = res.state.toUpperCase();
+            badge.className = `badge ${res.state === 'granted' ? 'bg-success' : res.state === 'denied' ? 'bg-danger' : 'bg-secondary'}`;
+        } catch {
+            badge.textContent = 'PROMPT / BROWSER';
+        }
+    };
+    checkPermission('notifications', 'perm-status-notifications');
+    checkPermission('camera', 'perm-status-camera');
+    checkPermission('microphone', 'perm-status-microphone');
+    checkPermission('geolocation', 'perm-status-geolocation');
+
+    // 5. Storage & Cache
+    const storageSummary = document.getElementById('storage-usage-summary');
+    if (storageSummary) {
+        const lsBytes = Object.keys(localStorage).reduce((sum, k) => sum + ((localStorage.getItem(k) || '').length + k.length) * 2, 0);
+        if (navigator.storage && navigator.storage.estimate) {
+            navigator.storage.estimate().then(est => {
+                const usedKb = Math.max(1, Math.round(((est.usage || 0) + lsBytes) / 1024));
+                storageSummary.textContent = `Local app data & cache: ~${usedKb} KB used on this browser.`;
+            }).catch(() => {
+                storageSummary.textContent = `Local settings storage: ${(lsBytes / 1024).toFixed(1)} KB used.`;
+            });
+        } else {
+            storageSummary.textContent = `Local settings storage: ${(lsBytes / 1024).toFixed(1)} KB used.`;
+        }
+    }
+
+    document.getElementById('clear-cache-btn')?.addEventListener('click', async () => {
+        if ('caches' in window) {
+            const keys = await caches.keys();
+            await Promise.all(keys.map(k => caches.delete(k)));
+        }
+        showToast('Cached browser files cleared.', 'success');
+    });
+
+    document.getElementById('reset-local-settings-btn')?.addEventListener('click', () => {
+        Object.keys(localStorage)
+            .filter(k => k.startsWith('sht_'))
+            .forEach(k => localStorage.removeItem(k));
+        if (typeof window.applyAppPreferences === 'function') window.applyAppPreferences();
+        window.dispatchEvent(new CustomEvent('sht:theme-change'));
+        showToast('Local preferences reset to defaults.', 'info');
+        setTimeout(() => window.location.reload(), 500);
+    });
+
+}
