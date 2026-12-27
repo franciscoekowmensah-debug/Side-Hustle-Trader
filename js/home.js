@@ -122,26 +122,41 @@ document.addEventListener('DOMContentLoaded', () => {
             e.preventDefault();
             const amount = parseFloat(document.getElementById('deposit-amount').value);
             const wallet = document.getElementById('company-wallet-addr').value;
+            const txHash = (document.getElementById('deposit-tx-hash')?.value || '').trim();
             const proof = document.getElementById('deposit-proof').files[0];
 
-            if (isNaN(amount) || amount < 20) {
+            if (depositPaymentType === 'crypto' && txHash && !/^[0-9a-fA-F]{64}$/.test(txHash)) {
+                showToast('Invalid TRON Transaction Hash. It must be 64 hex characters.', 'warning');
+                return;
+            }
+            if (!txHash && (isNaN(amount) || amount < 20)) {
                 showToast('The minimum deposit is $20.00.', 'warning');
                 return;
             }
-            if (!proof) {
-                showToast('Please upload your payment screenshot.', 'warning');
+            if ((depositPaymentType === 'mobile_money' || !txHash) && !proof) {
+                showToast(depositPaymentType === 'crypto'
+                    ? 'Enter your TRON TXID for instant verification or upload a payment screenshot.'
+                    : 'Please upload your payment screenshot.', 'warning');
                 return;
             }
 
             const formData = new FormData();
-            formData.append('amount', amount);
+            if (!isNaN(amount)) formData.append('amount', amount);
             formData.append('payment_type', depositPaymentType);
             formData.append('wallet_address', depositPaymentType === 'crypto' ? wallet : '');
+            if (depositPaymentType === 'crypto' && txHash) {
+                formData.append('tx_hash', txHash);
+            }
             formData.append('mobile_money_number', depositPaymentType === 'mobile_money' ? '0207573548' : '');
             const depositRate = usdGhsRate || FALLBACK_USD_GHS_RATE;
             formData.append('exchange_rate', depositRate);
-            formData.append('amount_ghs', (amount * depositRate).toFixed(2));
-            formData.append('proof', proof);
+            formData.append('amount_ghs', ((isNaN(amount) ? 0 : amount) * depositRate).toFixed(2));
+            if (proof) formData.append('proof', proof);
+
+            const originalText = confirmDepositBtn.textContent;
+            confirmDepositBtn.disabled = true;
+            confirmDepositBtn.textContent = txHash && depositPaymentType === 'crypto' ? 'Verifying on TRON...' : 'Submitting...';
+
             fetch('/api/deposit/crypto', {
                 method: 'POST',
                 body: formData
@@ -152,6 +167,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     showToast(data.message, 'success');
                     document.getElementById('deposit-amount').value = '';
                     document.getElementById('deposit-proof').value = '';
+                    if (document.getElementById('deposit-tx-hash')) document.getElementById('deposit-tx-hash').value = '';
                     
                     // Close modal
                     const modalEl = document.getElementById('depositModal');
@@ -168,6 +184,10 @@ document.addEventListener('DOMContentLoaded', () => {
             .catch(err => {
                 console.error(err);
                 showToast('Failed to process deposit.', 'error');
+            })
+            .finally(() => {
+                confirmDepositBtn.disabled = false;
+                confirmDepositBtn.textContent = originalText;
             });
         });
     }

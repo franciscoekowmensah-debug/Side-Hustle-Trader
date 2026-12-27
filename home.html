@@ -459,7 +459,11 @@
                                 <input type="text" id="company-wallet-addr" class="form-control bg-light text-dark font-monospace" value="THKaz4HwcVjuxc3LH9JsQktgHKndyd3tuh" readonly>
                                 <button class="btn btn-outline-dark btn-sm" id="copy-wallet-btn">Copy</button>
                             </div>
-                            <small class="text-dark">Send USDT (TRC-20) network token to this address. Fill in details below to confirm.</small>
+                            <small class="text-dark">Send USDT (TRC-20) network token to this address. Paste your TXID below for instant verification, or upload a screenshot.</small>
+                            <div class="mt-2">
+                                <label class="form-label small fw-bold mb-1" for="deposit-tx-hash">TRON Transaction Hash (TXID) — Instant Auto-Verify</label>
+                                <input type="text" id="deposit-tx-hash" class="form-control form-control-sm font-monospace" placeholder="64-character TRON TXID (optional if uploading screenshot)">
+                            </div>
                         </div>
                         <div class="alert alert-info" id="deposit-mobile-fields" hidden>
                             <p class="mb-1"><strong>Mobile Money Deposit</strong></p>

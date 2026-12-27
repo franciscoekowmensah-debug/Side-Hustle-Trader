@@ -8,6 +8,7 @@ const fs = require('fs');
 const multer = require('multer');
 const db = require('./database');
 const market = require('./market');
+const { verifyUsdtTrc20Deposit, isValidTronTxHash, COMPANY_TRC20_WALLET } = require('./trongrid');
 const { sendNotificationEmail, sendPasswordResetEmail } = require('./mailer');
 
 const app = express();
@@ -1238,7 +1239,7 @@ app.post('/api/deposit/crypto', (req, res, next) => {
     if (!req.session.userId) {
         return res.status(401).json({ error: 'Unauthorized.' });
     }
-    depositProofUpload.single('proof')(req, res, uploadErr => {
+    depositProofUpload.single('proof')(req, res, async uploadErr => {
         if (uploadErr) {
             if (uploadErr.code === 'LIMIT_FILE_SIZE') {
                 return res.status(400).json({ error: 'The payment screenshot must be 5 MB or smaller.' });
@@ -1249,23 +1250,124 @@ app.post('/api/deposit/crypto', (req, res, next) => {
         const depAmount = Number(req.body.amount);
         const paymentType = req.body.payment_type === 'mobile_money' ? 'mobile_money' : 'crypto';
         const walletAddress = typeof req.body.wallet_address === 'string' ? req.body.wallet_address.trim() : '';
+        const txHash = typeof req.body.tx_hash === 'string' ? req.body.tx_hash.trim().toLowerCase() : '';
         const mobileMoneyNumber = normalizeGhanaPhone(req.body.mobile_money_number);
         const exchangeRate = Number(req.body.exchange_rate);
         const amountGhs = Number(req.body.amount_ghs);
-        if (!req.file) {
-            return res.status(400).json({ error: 'A payment screenshot is required.' });
+
+        if (paymentType === 'mobile_money' && !req.file) {
+            return res.status(400).json({ error: 'A payment screenshot is required for Mobile Money deposits.' });
+        }
+        if (paymentType === 'crypto' && !txHash && !req.file) {
+            return res.status(400).json({ error: 'Enter your TRON Transaction Hash (TXID) for instant verification, or upload a payment screenshot.' });
+        }
+        if (paymentType === 'crypto' && txHash && !isValidTronTxHash(txHash)) {
+            return res.status(400).json({ error: 'Invalid TRON Transaction Hash. It must be a 64-character hex string.' });
         }
 
-        db.get(`SELECT country FROM users WHERE id = ?`, [req.session.userId], (userErr, user) => {
-            if (userErr || !user) return res.status(500).json({ error: 'Failed to retrieve user.' });
-            if (!Number.isFinite(depAmount) || depAmount < MINIMUM_DEPOSIT) {
-                return res.status(400).json({ error: `Deposits must be at least $${MINIMUM_DEPOSIT.toFixed(2)}.` });
-            }
+        try {
+            const user = await dbGet(`SELECT country FROM users WHERE id = ?`, [req.session.userId]);
+            if (!user) return res.status(500).json({ error: 'Failed to retrieve user.' });
+
             if (paymentType === 'crypto' && !walletAddress) {
                 return res.status(400).json({ error: 'A valid crypto wallet address is required.' });
             }
             if (paymentType === 'mobile_money' && (!isGhanaUser(user) || !mobileMoneyNumber)) {
                 return res.status(400).json({ error: 'Mobile-money deposits are available to Ghana users with a valid number only.' });
+            }
+
+            // Automatic on-chain USDT (TRC-20) verification via TronGrid when TXID is provided
+            if (paymentType === 'crypto' && txHash) {
+                const existing = await dbGet(`SELECT id FROM deposits WHERE tx_hash = ?`, [txHash]);
+                if (existing) {
+                    return res.status(400).json({ error: 'This transaction hash has already been used for a deposit.' });
+                }
+
+                const verification = await verifyUsdtTrc20Deposit(txHash);
+                if (verification.verified) {
+                    const actualAmount = verification.amount;
+                    if (actualAmount < MINIMUM_DEPOSIT) {
+                        return res.status(400).json({
+                            error: `On-chain transfer amount ($${actualAmount.toFixed(2)}) is below the $${MINIMUM_DEPOSIT.toFixed(2)} minimum deposit.`
+                        });
+                    }
+
+                    const countRow = await dbGet(
+                        `SELECT COUNT(*) AS completed_count FROM deposits WHERE user_id = ? AND status = 'completed'`,
+                        [req.session.userId]
+                    );
+                    const isFirstDeposit = (countRow ? countRow.completed_count : 0) === 0;
+
+                    await dbRun('BEGIN IMMEDIATE TRANSACTION');
+                    try {
+                        await dbRun(
+                            `INSERT INTO deposits (user_id, amount, wallet_address, payment_type, tx_hash, status)
+                             VALUES (?, ?, ?, 'crypto', ?, 'completed')`,
+                            [req.session.userId, actualAmount, COMPANY_TRC20_WALLET, verification.txHash]
+                        );
+                        await dbRun(
+                            `UPDATE users SET balance = balance + ? WHERE id = ?`,
+                            [actualAmount, req.session.userId]
+                        );
+                        await dbRun('COMMIT');
+                    } catch (txErr) {
+                        await dbRun('ROLLBACK').catch(() => {});
+                        if (String(txErr.message || '').includes('UNIQUE')) {
+                            return res.status(400).json({ error: 'This transaction hash has already been claimed.' });
+                        }
+                        throw txErr;
+                    }
+
+                    createNotification(
+                        req.session.userId,
+                        'deposit_approved',
+                        'Deposit verified automatically',
+                        `$${actualAmount.toFixed(2)} USDT was verified on-chain via TronGrid and credited instantly to your trading balance.`,
+                        () => {}
+                    );
+
+                    if (isFirstDeposit) {
+                        const userRow = await dbGet(`SELECT referrer_id, referral_bonus_awarded FROM users WHERE id = ?`, [req.session.userId]);
+                        if (userRow && userRow.referrer_id && !userRow.referral_bonus_awarded && userRow.referrer_id !== req.session.userId) {
+                            const referrerId = userRow.referrer_id;
+                            const refRes = await dbRun(
+                                `UPDATE users SET balance = balance + 5.00, earnings = earnings + 5.00, invites_count = invites_count + 1 WHERE id = ?`,
+                                [referrerId]
+                            );
+                            if (refRes.changes === 1) {
+                                await dbRun(`UPDATE users SET referral_bonus_awarded = 1 WHERE id = ? AND referral_bonus_awarded = 0`, [req.session.userId]);
+                                const row = await dbGet(`SELECT invites_count FROM users WHERE id = ?`, [referrerId]);
+                                if (row) {
+                                    const newCount = row.invites_count;
+                                    let newTier = 'Level 1';
+                                    if (newCount >= 12) newTier = 'Level 5';
+                                    else if (newCount >= 8) newTier = 'Level 4';
+                                    else if (newCount >= 4) newTier = 'Level 3';
+                                    else if (newCount >= 1) newTier = 'Level 2';
+                                    await dbRun(`UPDATE users SET tier_level = ? WHERE id = ?`, [newTier, referrerId]);
+                                }
+                                createNotification(referrerId, 'referral_bonus', 'Referral bonus credited',
+                                    '$5.00 has been added for your confirmed referral.', () => {});
+                            }
+                        }
+                    }
+
+                    return res.json({
+                        success: true,
+                        auto_verified: true,
+                        amount: actualAmount,
+                        message: `Deposit verified on-chain! $${actualAmount.toFixed(2)} USDT has been credited to your balance.`
+                    });
+                }
+
+                // If TronGrid didn't confirm it yet and no screenshot was attached, return the clear reason
+                if (!req.file) {
+                    return res.status(400).json({ error: verification.reason });
+                }
+            }
+
+            if (!Number.isFinite(depAmount) || depAmount < MINIMUM_DEPOSIT) {
+                return res.status(400).json({ error: `Deposits must be at least $${MINIMUM_DEPOSIT.toFixed(2)}.` });
             }
 
             const extensionByType = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
@@ -1290,7 +1392,10 @@ app.post('/api/deposit/crypto', (req, res, next) => {
                     }
                 );
             });
-        });
+        } catch (err) {
+            console.error('Deposit submission error:', err.message);
+            res.status(500).json({ error: 'Failed to process deposit confirmation.' });
+        }
     });
 });
 

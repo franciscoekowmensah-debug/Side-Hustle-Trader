@@ -103,22 +103,33 @@ document.addEventListener('DOMContentLoaded', () => {
             e.preventDefault();
             const amount = parseFloat(document.getElementById('crypto-amount').value);
             const wallet = document.getElementById('company-wallet-addr').value;
+            const txHash = (document.getElementById('crypto-tx-hash')?.value || '').trim();
             const proof = document.getElementById('crypto-proof').files[0];
 
-            if (isNaN(amount) || amount < 20) {
+            if (txHash && !/^[0-9a-fA-F]{64}$/.test(txHash)) {
+                showToast('Invalid TRON Transaction Hash. It must be 64 hex characters.', 'warning');
+                return;
+            }
+            if (!txHash && (isNaN(amount) || amount < 20)) {
                 showToast('The minimum deposit is $20.00.', 'warning');
                 return;
             }
-            if (!proof) {
-                showToast('Please upload your payment screenshot.', 'warning');
+            if (!txHash && !proof) {
+                showToast('Enter your TRON TXID for instant verification or upload a payment screenshot.', 'warning');
                 return;
             }
 
             const formData = new FormData();
-            formData.append('amount', amount);
+            if (!isNaN(amount)) formData.append('amount', amount);
             formData.append('payment_type', 'crypto');
             formData.append('wallet_address', wallet);
-            formData.append('proof', proof);
+            if (txHash) formData.append('tx_hash', txHash);
+            if (proof) formData.append('proof', proof);
+
+            const originalText = cryptoConfirmBtn.textContent;
+            cryptoConfirmBtn.disabled = true;
+            cryptoConfirmBtn.textContent = txHash ? 'Verifying on TRON...' : 'Submitting...';
+
             fetch('/api/deposit/crypto', {
                 method: 'POST',
                 body: formData
@@ -129,6 +140,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     showToast(data.message, 'success');
                     document.getElementById('crypto-amount').value = '';
                     document.getElementById('crypto-proof').value = '';
+                    if (document.getElementById('crypto-tx-hash')) document.getElementById('crypto-tx-hash').value = '';
                     loadProfileDetails();
                 } else {
                     showToast(data.error || 'Failed to submit deposit confirmation.', 'error');
@@ -137,6 +149,10 @@ document.addEventListener('DOMContentLoaded', () => {
             .catch(err => {
                 console.error(err);
                 showToast('Failed to process crypto deposit.', 'error');
+            })
+            .finally(() => {
+                cryptoConfirmBtn.disabled = false;
+                cryptoConfirmBtn.textContent = originalText;
             });
         });
     }
