@@ -90,6 +90,7 @@ function createTables() {
             mobile_money_number TEXT,
             exchange_rate REAL,
             amount_ghs REAL,
+            tx_hash TEXT,
             status TEXT DEFAULT 'pending',
             rejection_reason TEXT,
             date_created DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -181,6 +182,13 @@ function createTables() {
                 }
                 if (!info.some(col => col.name === 'proof_mime_type')) {
                     db.run(`ALTER TABLE deposits ADD COLUMN proof_mime_type TEXT`);
+                }
+                if (!info.some(col => col.name === 'tx_hash')) {
+                    db.run(`ALTER TABLE deposits ADD COLUMN tx_hash TEXT`, () => {
+                        db.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_deposits_tx_hash ON deposits(tx_hash) WHERE tx_hash IS NOT NULL`);
+                    });
+                } else {
+                    db.run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_deposits_tx_hash ON deposits(tx_hash) WHERE tx_hash IS NOT NULL`);
                 }
                 Object.entries(needed).forEach(([column, definition]) => {
                     if (!info.some(col => col.name === column)) {
