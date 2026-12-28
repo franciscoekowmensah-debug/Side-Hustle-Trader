@@ -147,7 +147,7 @@ function createTables() {
             entry_price REAL NOT NULL,
             exit_price REAL,
             capital_base REAL NOT NULL DEFAULT 0,
-            payout_rate REAL NOT NULL DEFAULT 0.05,
+            payout_rate REAL NOT NULL DEFAULT 0.005,
             profit REAL DEFAULT 0,
             is_practice INTEGER DEFAULT 0,
             status TEXT NOT NULL DEFAULT 'active',

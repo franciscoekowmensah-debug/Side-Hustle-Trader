@@ -57,6 +57,7 @@ const investmentPlans = {
     VIP: { amount: 180, rate: 0.05 },
     VVIP: { amount: 250, rate: 0.05 }
 };
+const PREDICTION_BONUS_RATE = 0.005;
 
 // Middleware
 app.use(express.json());
@@ -770,7 +771,7 @@ app.post('/api/invest', (req, res) => {
                                     req.session.userId,
                                     'investment_created',
                                     `Trading Tier Activated: ${plan_name}`,
-                                    `You allocated $${planAmount.toFixed(2)} to the ${plan_name} tier. Your Daily Market Calls now earn 5%+ on winning 24h predictions.`,
+                                    `You allocated $${planAmount.toFixed(2)} to the ${plan_name} tier. Place a real 24h market call each day to qualify for the 5% daily return; correct calls earn an additional 0.5% bonus, while incorrect calls still qualify for the daily return.`,
                                     () => {}
                                 );
                                 res.json({ success: true, message: `Successfully invested $${planAmount} in ${plan_name} plan!` });
@@ -851,7 +852,7 @@ app.post('/api/withdraw', (req, res) => {
     });
 });
 
-// Daily yield simulation trigger; completed predictions, not daily credits, advance plan calls.
+// Daily yield requires a real market call placed on the same day.
 app.post('/api/earnings/tick', (req, res) => {
     if (!req.session.userId) {
         return res.status(401).json({ error: 'Unauthorized.' });
@@ -859,10 +860,25 @@ app.post('/api/earnings/tick', (req, res) => {
     
     const today = new Date().toISOString().slice(0, 10);
     const allowRepeatCheckIns = process.env.ALLOW_REPEAT_CHECKINS === 'true';
-    db.all(`SELECT id, amount, daily_return, accrued_yield, yield_days, calls_completed, last_yield_date
-            FROM investments WHERE user_id = ? ORDER BY id`, [req.session.userId], (err, investments) => {
+    db.all(`SELECT id, amount, daily_return, accrued_yield, yield_days, calls_completed, last_yield_date,
+                   EXISTS (
+                       SELECT 1 FROM stock_predictions p
+                       WHERE p.user_id = investments.user_id
+                         AND p.is_practice = 0
+                         AND substr(p.created_at, 1, 10) = ?
+                         AND p.created_at >= investments.date_created
+                   ) AS has_daily_call
+            FROM investments WHERE user_id = ? ORDER BY id`, [today, req.session.userId], (err, investments) => {
         if (err) {
             return res.status(500).json({ error: 'Simulation failed.' });
+        }
+
+        const activeInvestments = investments.filter(investment => Number(investment.calls_completed || 0) < MAX_PLAN_CALLS);
+        if (activeInvestments.length === 0) {
+            return res.json({ success: true, added: 0, message: 'No active trading tiers are eligible for daily returns.' });
+        }
+        if (!activeInvestments.some(investment => investment.has_daily_call)) {
+            return res.status(400).json({ error: 'Place a real 24-hour market call today before claiming your daily 5% return.' });
         }
 
         let totalReturn = 0;
@@ -890,8 +906,8 @@ app.post('/api/earnings/tick', (req, res) => {
                     const credit = Number(investment.daily_return);
                     db.run(`UPDATE investments
                             SET accrued_yield = accrued_yield + ?, yield_days = yield_days + 1, last_yield_date = ?
-                            WHERE id = ? AND calls_completed < ? AND (? OR last_yield_date IS NULL OR last_yield_date <> ?)`,
-                        [credit, today, investment.id, MAX_PLAN_CALLS, allowRepeatCheckIns ? 1 : 0, today], function(updateErr) {
+                            WHERE id = ? AND calls_completed < ? AND (? OR last_yield_date IS NULL OR last_yield_date <> ?) AND ? = 1`,
+                        [credit, today, investment.id, MAX_PLAN_CALLS, allowRepeatCheckIns ? 1 : 0, today, investment.has_daily_call], function(updateErr) {
                             if (updateErr) {
                                 return db.run('ROLLBACK', () => res.status(500).json({ error: 'Simulation update failed.' }));
                             }
@@ -944,9 +960,7 @@ async function settleSinglePrediction(pred) {
     const won = (pred.direction === 'HIGH' && exitPrice >= entryPrice) ||
                 (pred.direction === 'LOW' && exitPrice < entryPrice);
     const status = won ? 'won' : 'lost';
-    const profit = won ? Number((Number(pred.capital_base) * Number(pred.payout_rate)).toFixed(2)) : 0;
-    const today = new Date().toISOString().slice(0, 10);
-
+    const profit = won ? Number((Number(pred.capital_base) * PREDICTION_BONUS_RATE).toFixed(2)) : 0;
     await dbRun('BEGIN IMMEDIATE TRANSACTION');
     try {
         const updateRes = await dbRun(
@@ -970,7 +984,7 @@ async function settleSinglePrediction(pred) {
 
             if (won) {
                 await dbRun(
-                    `UPDATE users SET balance = balance + ?, earnings = earnings + ?, win_streak = COALESCE(win_streak, 0) + 1 WHERE id = ?`,
+                    `UPDATE users SET balance = balance + ?, earnings = earnings + ? WHERE id = ?`,
                     [profit, profit, pred.user_id]
                 );
                 await dbRun(
@@ -979,18 +993,17 @@ async function settleSinglePrediction(pred) {
                         pred.user_id,
                         'prediction_won',
                         `Market Call Won: ${pred.symbol}`,
-                        `Your ${pred.direction} call on ${pred.symbol} settled at $${exitPrice.toFixed(2)} (entry $${entryPrice.toFixed(2)}). You earned +$${profit.toFixed(2)}!`
+                        `Your ${pred.direction} call on ${pred.symbol} settled at $${exitPrice.toFixed(2)} (entry $${entryPrice.toFixed(2)}). You earned a 0.5% call bonus of +$${profit.toFixed(2)}.`
                     ]
                 );
             } else {
-                await dbRun(`UPDATE users SET win_streak = 0 WHERE id = ?`, [pred.user_id]);
                 await dbRun(
                     `INSERT INTO notifications (user_id, type, title, message) VALUES (?, ?, ?, ?)`,
                     [
                         pred.user_id,
                         'prediction_lost',
                         `Market Call Settled: ${pred.symbol}`,
-                        `Your ${pred.direction} call on ${pred.symbol} closed at $${exitPrice.toFixed(2)} (entry $${entryPrice.toFixed(2)}). Your capital remained 100% protected by our stop-loss hedge.`
+                        `Your ${pred.direction} call on ${pred.symbol} closed at $${exitPrice.toFixed(2)} (entry $${entryPrice.toFixed(2)}). This call earned no 0.5% bonus; your separate daily 5% return is unaffected.`
                     ]
                 );
             }
@@ -1002,11 +1015,9 @@ async function settleSinglePrediction(pred) {
                 await dbRun(
                     `UPDATE investments
                      SET calls_completed = calls_completed + 1,
-                         accrued_yield = accrued_yield + ?,
-                         yield_days = yield_days + ?,
-                         last_yield_date = CASE WHEN ? THEN ? ELSE last_yield_date END
+                         accrued_yield = accrued_yield + ?
                      WHERE id = ? AND calls_completed < ?`,
-                    [share, won ? 1 : 0, won ? 1 : 0, today, plan.id, MAX_PLAN_CALLS]
+                    [share, plan.id, MAX_PLAN_CALLS]
                 );
             }
         }
@@ -1075,16 +1086,11 @@ app.get('/api/predictions', async (req, res) => {
 
     try {
         const newlySettled = await settleMaturedPredictions(req.session.userId);
-        const user = await dbGet(`SELECT COALESCE(win_streak, 0) AS win_streak FROM users WHERE id = ?`, [req.session.userId]);
         const activePlans = await dbAll(
             `SELECT amount FROM investments WHERE user_id = ? AND calls_completed < ?`,
             [req.session.userId, MAX_PLAN_CALLS]
         );
         const activeCapital = activePlans.reduce((sum, p) => sum + Number(p.amount), 0);
-        const winStreak = Number(user?.win_streak || 0);
-        const baseRate = 0.05;
-        const streakBonus = Math.min(0.025, winStreak * 0.005);
-        const effectiveRate = Number((baseRate + streakBonus).toFixed(4));
 
         const predictions = await dbAll(
             `SELECT * FROM stock_predictions WHERE user_id = ? ORDER BY id DESC LIMIT 30`,
@@ -1105,12 +1111,10 @@ app.get('/api/predictions', async (req, res) => {
                 lost: settledRows.length - wonCount,
                 active: predictions.filter(p => p.status === 'active').length,
                 winRate: settledRows.length > 0 ? Math.round((wonCount / settledRows.length) * 100) : 0,
-                winStreak,
                 totalProfit: Number(totalProfit.toFixed(2)),
                 activeCapital: Number(activeCapital.toFixed(2)),
-                baseRate,
-                streakBonus,
-                effectiveRate,
+                dailyReturnRate: 0.05,
+                predictionBonusRate: PREDICTION_BONUS_RATE,
                 allowInstantSettle: process.env.ALLOW_REPEAT_CHECKINS === 'true'
             }
         });
@@ -1149,7 +1153,6 @@ app.post('/api/predictions', async (req, res) => {
             }
         }
 
-        const user = await dbGet(`SELECT COALESCE(win_streak, 0) AS win_streak FROM users WHERE id = ?`, [req.session.userId]);
         const activePlans = await dbAll(
             `SELECT amount FROM investments WHERE user_id = ? AND calls_completed < ?`,
             [req.session.userId, MAX_PLAN_CALLS]
@@ -1157,8 +1160,7 @@ app.post('/api/predictions', async (req, res) => {
         const activeCapital = activePlans.reduce((sum, p) => sum + Number(p.amount), 0);
         const isPractice = activeCapital <= 0 ? 1 : 0;
         const capitalBase = isPractice ? 100 : Number(activeCapital.toFixed(2));
-        const winStreak = Number(user?.win_streak || 0);
-        const payoutRate = isPractice ? 0.05 : Number((0.05 + Math.min(0.025, winStreak * 0.005)).toFixed(4));
+        const payoutRate = PREDICTION_BONUS_RATE;
 
         const quote = await market.getQuote(symbol);
         if (!quote || !Number.isFinite(quote.price)) {
@@ -1180,7 +1182,7 @@ app.post('/api/predictions', async (req, res) => {
                     req.session.userId,
                     'prediction_placed',
                     `Market Call Locked: ${meta.symbol}`,
-                    `Your 24h ${direction} call on ${meta.symbol} is locked at $${quote.price.toFixed(2)} (Potential profit: +$${(capitalBase * payoutRate).toFixed(2)}).`
+                    `Your 24h ${direction} call on ${meta.symbol} is locked at $${quote.price.toFixed(2)} (Potential 0.5% call bonus: +$${(capitalBase * payoutRate).toFixed(2)}).`
                 ]
             );
         }
@@ -1189,7 +1191,7 @@ app.post('/api/predictions', async (req, res) => {
             prediction: created,
             message: isPractice
                 ? `Practice ${direction} call placed on ${meta.symbol} at $${quote.price.toFixed(2)}. Activate an investment tier to earn real USD returns.`
-                : `24h ${direction} market call locked on ${meta.symbol} at $${quote.price.toFixed(2)} (Potential profit: +$${(capitalBase * payoutRate).toFixed(2)}).`
+                : `24h ${direction} market call locked on ${meta.symbol} at $${quote.price.toFixed(2)} (Potential 0.5% call bonus: +$${(capitalBase * payoutRate).toFixed(2)}).`
         });
     } catch (err) {
         console.error('Failed to place prediction:', err.message);
@@ -1221,11 +1223,11 @@ app.post('/api/predictions/:id/settle', async (req, res) => {
             return res.status(409).json({ error: 'Market call was already settled.' });
         }
 
-        const msg = settled.status === 'won'
-            ? (settled.is_practice
-                ? `Practice call WON! ${settled.symbol} closed at $${settled.exit_price.toFixed(2)}.`
-                : `Market Call WON! +$${settled.profit.toFixed(2)} credited to your balance.`)
-            : `Market Call closed at $${settled.exit_price.toFixed(2)}. Your principal remained 100% protected.`;
+        const msg = settled.is_practice
+            ? `Practice call ${settled.status === 'won' ? 'WON' : 'closed'} on ${settled.symbol} at $${settled.exit_price.toFixed(2)}. No real bonus was credited.`
+            : settled.status === 'won'
+                ? `Market Call WON! +$${settled.profit.toFixed(2)} call bonus credited to your balance.`
+                : `Market Call closed at $${settled.exit_price.toFixed(2)}. No call bonus was earned; your separate daily 5% return is unaffected.`;
 
         res.json({ success: true, prediction: settled, message: msg });
     } catch (err) {

@@ -300,7 +300,7 @@
         }
         if (profitEl && state.predictionStats) {
             const base = state.predictionStats.activeCapital > 0 ? state.predictionStats.activeCapital : 100;
-            const est = base * state.predictionStats.effectiveRate;
+            const est = base * state.predictionStats.predictionBonusRate;
             profitEl.textContent = state.predictionStats.activeCapital > 0
                 ? `+$${est.toFixed(2)}`
                 : `+$${est.toFixed(2)} (Practice)`;
@@ -315,10 +315,14 @@
 
             if (Array.isArray(data.newlySettled) && data.newlySettled.length > 0) {
                 data.newlySettled.forEach(item => {
+                    if (item.is_practice) {
+                        showToast(`Practice call on ${item.symbol} settled ${item.status === 'won' ? 'correctly' : 'incorrectly'}. No real bonus was credited.`, 'info');
+                        return;
+                    }
                     if (item.status === 'won') {
-                        showToast(`Market Call WON on ${item.symbol}! +$${Number(item.profit).toFixed(2)} credited.`, 'success');
+                        showToast(`Market Call WON on ${item.symbol}! +$${Number(item.profit).toFixed(2)} call bonus credited.`, 'success');
                     } else {
-                        showToast(`Market Call on ${item.symbol} settled. Capital 100% protected.`, 'info');
+                        showToast(`Market Call on ${item.symbol} settled. No call bonus earned; your daily return is unaffected.`, 'info');
                     }
                 });
                 if (typeof window.loadDashboardDetails === 'function') {
@@ -339,7 +343,7 @@
         if (!stats) return;
 
         document.getElementById('call-active-capital').textContent = `$${stats.activeCapital.toFixed(2)}`;
-        document.getElementById('call-payout-rate').textContent = `${(stats.effectiveRate * 100).toFixed(1)}%`;
+        document.getElementById('call-payout-rate').textContent = `${(stats.predictionBonusRate * 100).toFixed(1)}%`;
         document.getElementById('call-win-rate').textContent = `${stats.winRate}%`;
 
         const practiceNotice = document.getElementById('call-practice-notice');
@@ -353,7 +357,7 @@
         } else {
             if (practiceNotice) practiceNotice.hidden = true;
             if (modeBadge) {
-                modeBadge.textContent = stats.winStreak > 0 ? `🔥 ${stats.winStreak} STREAK` : '24H LIVE CALL';
+                modeBadge.textContent = '24H LIVE CALL';
                 modeBadge.className = 'badge bg-primary';
             }
         }

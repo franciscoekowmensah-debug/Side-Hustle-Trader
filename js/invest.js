@@ -34,6 +34,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 function showPlanDetails(planName, amount) {
     const dailyReturn = (amount * 0.05).toFixed(2);
+    const predictionBonus = (amount * 0.005).toFixed(2);
     let modal = document.getElementById('planDetailsModal');
     if (!modal) {
         modal = document.createElement('div');
@@ -49,7 +50,7 @@ function showPlanDetails(planName, amount) {
                     </div>
                     <div class="modal-body">
                         <p id="plan-details-copy"></p>
-                        <div class="alert alert-info mb-0">Each plan powers your Daily Market Calls for 50 completed calls, whether you win or lose. Winning 24h stock predictions earn 5% base (+ up to 2.5% win-streak bonus), while wrong calls are 100% principal-protected.</div>
+                        <div class="alert alert-info mb-0">Each plan is active for 50 completed calls, whether correct or incorrect. Place a real 24-hour call each day to qualify for the 5% daily return. A correct call earns an additional 0.5% bonus; an incorrect call earns no bonus but still qualifies for the daily return.</div>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
@@ -61,7 +62,7 @@ function showPlanDetails(planName, amount) {
     }
 
     modal.querySelector('#plan-details-title').textContent = `${planName} Trading Tier`;
-    modal.querySelector('#plan-details-copy').textContent = `Allocate $${amount.toFixed(2)} to your trading capital and earn $${dailyReturn} (5% base + streak bonuses) on every winning 24-hour stock market call.`;
+    modal.querySelector('#plan-details-copy').textContent = `Allocate $${amount.toFixed(2)} for managed trading. Place a real 24-hour call each day to qualify for the daily 5% return ($${dailyReturn}). A correct call earns an additional 0.5% bonus (+$${predictionBonus}); an incorrect call earns no bonus but still qualifies for the daily return.`;
     modal.querySelector('#confirm-plan-investment').onclick = () => investInPlan(planName, amount);
     const modalInstance = bootstrap.Modal.getInstance(modal) || new bootstrap.Modal(modal);
     modalInstance.show();

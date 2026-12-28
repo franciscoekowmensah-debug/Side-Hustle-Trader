@@ -706,6 +706,10 @@
     z-index: 1;
 }
 
+.header-carousel .owl-nav {
+    display: none;
+}
+
 .owl-prev,
 .owl-next {
     position: absolute;
