@@ -19,15 +19,16 @@ function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
-function getTimeAwareGreeting() {
+function getTimeAwareGreeting(name) {
     const hour = new Date().getHours();
     const greetings = hour >= 5 && hour < 12
         ? ['Good morning', 'Hello', 'Hi']
         : hour >= 12 && hour < 17
             ? ['Good afternoon', 'Hello', 'Hi']
             : ['Good evening', 'Hello', 'Hi'];
+    const recipientName = typeof name === 'string' && name.trim() ? name.trim() : 'there';
 
-    return `${greetings[Math.floor(Math.random() * greetings.length)]}`;
+    return `${greetings[Math.floor(Math.random() * greetings.length)]} ${recipientName},`;
 }
 
 function wrapEmailContent(content) {
@@ -97,8 +98,8 @@ async function sendEmail({ to, subject, text, html }) {
     }
 }
 
-async function sendNotificationEmail({ to, title, message }) {
-    const greeting = getTimeAwareGreeting();
+async function sendNotificationEmail({ to, name, title, message }) {
+    const greeting = getTimeAwareGreeting(name);
     const safeTitle = escapeHtml(title);
     const safeMessage = escapeHtml(message).replace(/\r?\n/g, '<br>');
 
@@ -114,8 +115,8 @@ async function sendNotificationEmail({ to, title, message }) {
     });
 }
 
-async function sendPasswordResetEmail({ to, resetUrl }) {
-    const greeting = getTimeAwareGreeting();
+async function sendPasswordResetEmail({ to, name, resetUrl }) {
+    const greeting = getTimeAwareGreeting(name);
     const safeUrl = escapeHtml(resetUrl);
 
     await sendEmail({

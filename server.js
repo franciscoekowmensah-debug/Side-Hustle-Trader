@@ -257,7 +257,7 @@ app.post('/api/auth/forgot-password', (req, res) => {
         return genericResponse();
     }
 
-    db.get(`SELECT id, email FROM users WHERE lower(email) = ?`, [email], async (lookupErr, user) => {
+    db.get(`SELECT id, name, email FROM users WHERE lower(email) = ?`, [email], async (lookupErr, user) => {
         if (lookupErr || !user) {
             return genericResponse();
         }
@@ -276,7 +276,7 @@ app.post('/api/auth/forgot-password', (req, res) => {
 
                 const resetUrl = `${req.protocol}://${req.get('host')}/reset-password?token=${encodeURIComponent(token)}`;
                 try {
-                    await sendPasswordResetEmail({ to: user.email, resetUrl });
+                    await sendPasswordResetEmail({ to: user.email, name: user.name, resetUrl });
                 } catch (mailErr) {
                     console.error('Failed to send password reset email:', mailErr.message);
                 }
@@ -500,10 +500,11 @@ function createNotification(userId, type, title, message, callback) {
                 return callback(err);
             }
 
-            db.get(`SELECT email FROM users WHERE id = ?`, [userId], (userErr, user) => {
+            db.get(`SELECT name, email FROM users WHERE id = ?`, [userId], (userErr, user) => {
                 if (!userErr && user && user.email) {
                     sendNotificationEmail({
                         to: user.email,
+                        name: user.name,
                         title,
                         message
                     }).catch(emailErr => {
