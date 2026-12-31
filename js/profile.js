@@ -209,7 +209,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     .then(data => {
                         if (data.success) {
                             showToast(data.message, 'success');
-                            window.location.href = '/login.html';
+                            window.location.href = '/login';
                         } else {
                             showToast(data.error || 'Failed to delete account.', 'error');
                         }

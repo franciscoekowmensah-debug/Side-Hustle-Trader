@@ -18,7 +18,7 @@ document.addEventListener('DOMContentLoaded', () => {
     fetch('/api/admin/check')
         .then(res => {
             if (!res.ok) {
-                window.location.href = '/home.html';
+                window.location.href = '/home';
             }
             return res.json();
         })
@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
         })
         .catch(err => {
             console.error(err);
-            window.location.href = '/home.html';
+            window.location.href = '/home';
         });
 
     // Handle Change Password Form

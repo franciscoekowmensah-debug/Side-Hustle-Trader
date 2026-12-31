@@ -65,7 +65,7 @@
             </div>
             <div class="container px-0">
                 <nav class="navbar navbar-expand-lg navbar-dark bg-white py-3 px-4">
-                    <a href="index.html" class="navbar-brand p-0">
+                    <a href="/" class="navbar-brand p-0">
                         <h1 class="text-primary m-0"><i class="fas fa-donate me-3"></i>Side Hustle Trader</h1>
                         <!-- <img src="img/logo.png" alt="Logo"> -->
                     </a>
@@ -74,12 +74,12 @@
                     </button>
                     <div class="collapse navbar-collapse" id="navbarCollapse">
                         <div class="navbar-nav ms-auto py-0">
-                            <a href="index.html" class="nav-item nav-link active">Home</a>
-                            <a href="about.html" class="nav-item nav-link">About</a>
-                            <a href="service.html" class="nav-item nav-link">Services</a>
+                            <a href="/" class="nav-item nav-link active">Home</a>
+                            <a href="about" class="nav-item nav-link">About</a>
+                            <a href="service" class="nav-item nav-link">Services</a>
                         </div>
                         <div class="d-flex align-items-center flex-nowrap pt-xl-0">
-                            <a href="login.html" class="btn btn-primary rounded-pill text-white py-2 px-4 ms-2 flex-wrap flex-sm-shrink-0">Log In</a>
+                            <a href="login" class="btn btn-primary rounded-pill text-white py-2 px-4 ms-2 flex-wrap flex-sm-shrink-0">Log In</a>
                         </div>
                     </div>
                 </nav>
@@ -125,11 +125,12 @@
                 </div>
                 <div class="carousel-caption">
                     <div class="carousel-caption-inner text-start p-3">
+                        <p class="home-greeting mb-2 fs-5 fw-semibold">Good day!</p>
                         <h1 class="display-1 text-capitalize text-white mb-4 fadeInUp animate__animated" data-animation="fadeInUp" data-delay="1.3s" style="animation-delay: 1.3s;">The most prestigious trading site worldwide.</h1>
                         <p class="mb-5 fs-5 fadeInUp animate__animated" data-animation="fadeInUp" data-delay="1.5s" style="animation-delay: 1.5s;">Join us to start earning daily, 
                         </p>
-                        <a class="btn btn-primary rounded-pill py-3 px-5 mb-4 me-4 fadeInUp animate__animated" data-animation="fadeInUp" data-delay="1.5s" style="animation-delay: 1.7s;" href="login.html">SignUp</a>
-                        <a class="btn btn-dark rounded-pill py-3 px-5 mb-4 fadeInUp animate__animated" data-animation="fadeInUp" data-delay="1.5s" style="animation-delay: 1.7s;" href="login.html">Log In</a>
+                        <a class="btn btn-primary rounded-pill py-3 px-5 mb-4 me-4 fadeInUp animate__animated" data-animation="fadeInUp" data-delay="1.5s" style="animation-delay: 1.7s;" href="login">SignUp</a>
+                        <a class="btn btn-dark rounded-pill py-3 px-5 mb-4 fadeInUp animate__animated" data-animation="fadeInUp" data-delay="1.5s" style="animation-delay: 1.7s;" href="login">Log In</a>
                     </div>
                 </div>
             </div>
@@ -139,11 +140,12 @@
                 </div>
                 <div class="carousel-caption">
                     <div class="carousel-caption-inner text-center p-3">
+                    <p class="home-greeting mb-2 fs-5 fw-semibold">Good day!</p>
                         <h1 class="display-1 text-capitalize text-white mb-4">The most prestigious trading site worldwide.</h1>
                         <p class="mb-5 fs-5">Join us to start earning daily, 
                         </p>
-                        <a class="btn btn-primary rounded-pill py-3 px-5 mb-4 me-4" href="login.html">SignUp</a>
-                        <a class="btn btn-dark rounded-pill py-3 px-5 mb-4" href="login.html">Log In</a>
+                        <a class="btn btn-primary rounded-pill py-3 px-5 mb-4 me-4" href="login">SignUp</a>
+                        <a class="btn btn-dark rounded-pill py-3 px-5 mb-4" href="login">Log In</a>
                     </div>
                 </div>
             </div>
@@ -153,11 +155,12 @@
                 </div>
                 <div class="carousel-caption">
                     <div class="carousel-caption-inner text-end p-3">
+                    <p class="home-greeting mb-2 fs-5 fw-semibold">Good day!</p>
                         <h1 class="display-1 text-capitalize text-white mb-4">The most prestigious trading site worldwide.</h1>
                         <p class="mb-5 fs-5">Join us to start earning daily, 
                         </p>
-                        <a class="btn btn-primary rounded-pill py-3 px-5 mb-4 me-4" href="login.html">Sign Up</a>
-                        <a class="btn btn-dark rounded-pill py-3 px-5 mb-4" href="login.html">Log In</a>
+                        <a class="btn btn-primary rounded-pill py-3 px-5 mb-4 me-4" href="login">Sign Up</a>
+                        <a class="btn btn-dark rounded-pill py-3 px-5 mb-4" href="login">Log In</a>
                     </div>
                 </div>
             </div>
@@ -183,9 +186,9 @@
                     <div class="col-md-6 col-lg-6 col-xl-3">
                         <div class="footer-item d-flex flex-column">
                             <h4 class="text-white mb-4">Explore</h4>
-                            <a href="service.html"><i class="fas fa-angle-right me-2"></i> Services</a>
-                            <a href="about.html"><i class="fas fa-angle-right me-2"></i> About Us</a>
-                            <a href="about.html#our-team"><i class="fas fa-angle-right me-2"></i> Our Team</a>
+                            <a href="service"><i class="fas fa-angle-right me-2"></i> Services</a>
+                            <a href="about"><i class="fas fa-angle-right me-2"></i> About Us</a>
+                            <a href="about#our-team"><i class="fas fa-angle-right me-2"></i> Our Team</a>
                         </div>
                     </div>
                     <div class="col-md-6 col-lg-6 col-xl-3">
@@ -237,6 +240,19 @@
     <script src="js/main.js"></script>
     <script src="js/preserve-referral.js"></script>
     <script>
+        (function setHomeGreeting() {
+            const greetingElements = document.querySelectorAll('.home-greeting');
+            if (!greetingElements.length) return;
+            const hour = new Date().getHours();
+            const greetings = hour >= 5 && hour < 12
+                ? ['Good morning', 'A bright morning to you', 'Morning']
+                : hour >= 12 && hour < 17
+                    ? ['Good afternoon', 'A pleasant afternoon to you', 'Afternoon']
+                    : ['Good evening', 'A pleasant evening to you', 'Evening'];
+            const greeting = `${greetings[Math.floor(Math.random() * greetings.length)]}!`;
+            greetingElements.forEach(element => { element.textContent = greeting; });
+        })();
+
         (function initPublicTicker() {
             const track = document.getElementById('public-market-ticker');
             if (!track) return;

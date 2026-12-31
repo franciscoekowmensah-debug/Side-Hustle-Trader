@@ -19,6 +19,17 @@ function escapeHtml(value) {
         .replace(/'/g, '&#39;');
 }
 
+function getTimeAwareGreeting() {
+    const hour = new Date().getHours();
+    const greetings = hour >= 5 && hour < 12
+        ? ['Good morning', 'Hello', 'Hi']
+        : hour >= 12 && hour < 17
+            ? ['Good afternoon', 'Hello', 'Hi']
+            : ['Good evening', 'Hello', 'Hi'];
+
+    return `${greetings[Math.floor(Math.random() * greetings.length)]}`;
+}
+
 function wrapEmailContent(content) {
     return `<!DOCTYPE html>
 <html lang="en">
@@ -87,14 +98,16 @@ async function sendEmail({ to, subject, text, html }) {
 }
 
 async function sendNotificationEmail({ to, title, message }) {
+    const greeting = getTimeAwareGreeting();
     const safeTitle = escapeHtml(title);
     const safeMessage = escapeHtml(message).replace(/\r?\n/g, '<br>');
 
     await sendEmail({
         to,
         subject: `Side Hustle Trader: ${title}`,
-        text: `${title}\n\n${message}`,
+        text: `${greeting}\n\n${title}\n\n${message}`,
         html: wrapEmailContent(
+            `<p style="margin:0 0 16px;">${escapeHtml(greeting)}</p>` +
             `<h1 style="margin:0 0 16px;font-size:20px;font-weight:600;color:#0f172a;letter-spacing:-0.01em;">${safeTitle}</h1>` +
             `<div style="padding:16px 20px;background-color:#f8fafc;border-left:3px solid #38bdf8;border-radius:4px;color:#1e293b;">${safeMessage}</div>`
         )
@@ -102,13 +115,15 @@ async function sendNotificationEmail({ to, title, message }) {
 }
 
 async function sendPasswordResetEmail({ to, resetUrl }) {
+    const greeting = getTimeAwareGreeting();
     const safeUrl = escapeHtml(resetUrl);
 
     await sendEmail({
         to,
         subject: 'Side Hustle Trader: Reset your password',
-        text: `We received a request to reset your Side Hustle Trader password.\n\nUse this link within one hour to create a new password:\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
+        text: `${greeting}\n\nWe received a request to reset your Side Hustle Trader password.\n\nUse this link within one hour to create a new password:\n${resetUrl}\n\nIf you did not request this, you can ignore this email.`,
         html: wrapEmailContent(
+            `<p style="margin:0 0 16px;">${escapeHtml(greeting)}</p>` +
             `<h1 style="margin:0 0 16px;font-size:20px;font-weight:600;color:#0f172a;letter-spacing:-0.01em;">Reset your password</h1>` +
             `<p style="margin:0 0 16px;">We received a request to reset your Side Hustle Trader password.</p>` +
             `<p style="margin:0 0 24px;">Click the button below within <strong>one hour</strong> to create a new password:</p>` +

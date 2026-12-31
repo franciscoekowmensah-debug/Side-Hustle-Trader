@@ -9,7 +9,7 @@ const backToLogin = document.getElementById('back-to-login');
 
 if (referralId) {
     sessionStorage.setItem('referrerId', referralId);
-    backToLogin.href = `login.html?ref=${encodeURIComponent(referralId)}`;
+    backToLogin.href = `login?ref=${encodeURIComponent(referralId)}`;
 } else if (resetToken) {
     sessionStorage.removeItem('referrerId');
 }

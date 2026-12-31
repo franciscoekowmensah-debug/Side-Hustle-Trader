@@ -116,27 +116,47 @@ function establishSession(req, userId, callback) {
     });
 }
 
-// Route guard middleware for secure static pages
-const securePages = ['/home.html', '/profile.html', '/settings.html', '/invest.html', '/invite.html', '/admin.html'];
+// Redirect legacy page URLs before applying access checks.
+const legacyPageNames = new Set([
+    'index.html', 'about.html', 'service.html', 'login.html', 'reset-password.html',
+    'legal-documents.html', 'home.html', 'profile.html', 'settings.html',
+    'invest.html', 'invite.html', 'admin.html', '404.html'
+]);
 app.use((req, res, next) => {
-    const isSecurePath = securePages.some(page => req.path.endsWith(page) || req.path === page);
-    
-    if (isSecurePath && !req.session.userId) {
-        return res.redirect('/login.html');
+    const pageName = req.path.slice(1).toLowerCase();
+    if (pageName === 'index') {
+        return res.redirect(301, `/${req.url.slice(req.path.length)}`);
+    }
+    if (!legacyPageNames.has(pageName)) {
+        return next();
     }
 
-    if (req.path === '/settings.html' || req.path.endsWith('/settings.html')) {
+    const extensionlessPath = pageName === 'index.html' ? '' : `/${pageName.slice(0, -5)}`;
+    return res.redirect(301, `${extensionlessPath || '/'}${req.url.slice(req.path.length)}`);
+});
+
+// Route guard middleware for secure static pages
+const securePages = ['/home', '/profile', '/settings', '/invest', '/invite', '/admin'];
+app.use((req, res, next) => {
+    const routePath = req.path.toLowerCase();
+    const isSecurePath = securePages.includes(routePath);
+    
+    if (isSecurePath && !req.session.userId) {
+        return res.redirect('/login');
+    }
+
+    if (routePath === '/settings') {
         return res.sendFile(path.join(__dirname, 'profile.html'));
     }
     
-    if (req.path.endsWith('/login.html') && req.session.userId) {
-        return res.redirect('/home.html');
+    if (routePath === '/login' && req.session.userId) {
+        return res.redirect('/home');
     }
 
-    if ((req.path.endsWith('/admin.html') || req.path === '/admin.html') && req.session.userId) {
+    if (routePath === '/admin' && req.session.userId) {
         db.get(`SELECT is_admin FROM users WHERE id = ?`, [req.session.userId], (err, user) => {
             if (err || !user || !user.is_admin) {
-                return res.redirect('/home.html');
+                return res.redirect('/home');
             }
             next();
         });
@@ -158,8 +178,8 @@ app.use((req, res, next) => {
     next();
 });
 
-// Serve public site files
-app.use(express.static(path.join(__dirname)));
+// Serve page files without requiring their .html extension in the URL.
+app.use(express.static(path.join(__dirname), { extensions: ['html'] }));
 
 // API Routes
 
@@ -254,7 +274,7 @@ app.post('/api/auth/forgot-password', (req, res) => {
                     return genericResponse();
                 }
 
-                const resetUrl = `${req.protocol}://${req.get('host')}/reset-password.html?token=${encodeURIComponent(token)}`;
+                const resetUrl = `${req.protocol}://${req.get('host')}/reset-password?token=${encodeURIComponent(token)}`;
                 try {
                     await sendPasswordResetEmail({ to: user.email, resetUrl });
                 } catch (mailErr) {

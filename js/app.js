@@ -11,7 +11,7 @@ function applyAppPreferences() {
     const lang = localStorage.getItem('sht_language') || 'en';
     document.documentElement.lang = lang;
 
-    // Dashboard section toggles (when on home.html)
+    // Dashboard section toggles (when on home)
     const tickerEl = document.querySelector('.market-ticker-bar');
     if (tickerEl) tickerEl.hidden = localStorage.getItem('sht_show_ticker') === 'false';
 
@@ -104,7 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Check if we are on a login/landing page, if so we don't force auth
     const path = window.location.pathname;
-    const isPublicPage = path.endsWith('login.html') || path.endsWith('index.html') || path.endsWith('about.html') || path.endsWith('contact.html') || path.endsWith('service.html') || path.endsWith('team.html') || path.endsWith('testimonial.html') || path === '/' || path === '';
+    const isPublicPage = path.endsWith('login') || path.endsWith('index') || path.endsWith('about') || path.endsWith('contact') || path.endsWith('service') || path.endsWith('team') || path.endsWith('testimonial') || path === '/' || path === '';
     if (!isPublicPage) {
         enforceAppPinLock();
     }
@@ -114,7 +114,7 @@ document.addEventListener('DOMContentLoaded', () => {
         .then(res => {
             if (!res.ok) {
                 if (!isPublicPage) {
-                    window.location.href = '/login.html';
+                    window.location.href = '/login';
                 }
                 throw new Error('Not logged in');
             }
@@ -289,10 +289,10 @@ function addContactMenu() {
 
 function updateCommonUI(user) {
     // Replace "User" or "Log In" navbar text with User's Nickname or Name
-    const userNavBtn = document.querySelector('a[href="profile.html"], a[href="login.html"]');
+    const userNavBtn = document.querySelector('a[href="profile"], a[href="login"]');
     if (userNavBtn) {
         userNavBtn.textContent = user.nickname || user.name;
-        userNavBtn.setAttribute('href', 'profile.html');
+        userNavBtn.setAttribute('href', 'profile');
     }
     
     // Keep authenticated actions outside the collapsible menu so they stay visible on mobile.
@@ -316,7 +316,7 @@ function updateCommonUI(user) {
                 const adminLink = document.createElement('a');
                 adminLink.className = 'nav-item nav-link text-warning';
                 adminLink.id = 'admin-nav-item';
-                adminLink.href = 'admin.html';
+                adminLink.href = 'admin';
                 adminLink.innerHTML = '<i class="fas fa-shield-alt me-1"></i>Admin';
                 navMenu.appendChild(adminLink);
             }
@@ -345,10 +345,10 @@ function updateCommonUI(user) {
 function addMobileBottomNavigation(user) {
     if (document.getElementById('mobile-bottom-nav')) return;
 
-    const currentPage = window.location.pathname.split('/').pop() || 'home.html';
-    if (!['home.html', 'invest.html', 'invite.html', 'profile.html', 'admin.html'].includes(currentPage)) return;
+    const currentPage = window.location.pathname.split('/').pop() || 'home';
+    if (!['home', 'invest', 'invite', 'profile', 'admin'].includes(currentPage)) return;
 
-    const isAdminPage = currentPage === 'admin.html' && user && user.is_admin;
+    const isAdminPage = currentPage === 'admin' && user && user.is_admin;
     const links = isAdminPage ? [
         {
             target: '#users-pane', tabId: 'users-tab', label: 'User Accounts',
@@ -372,26 +372,26 @@ function addMobileBottomNavigation(user) {
         }
     ] : [
         {
-            href: 'home.html', label: 'Home', page: 'home.html',
+            href: 'home', label: 'Home', page: 'home',
             icon: '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/><path d="M9 21v-6h6v6"/>'
         },
         {
-            href: 'invest.html', label: 'Invest', page: 'invest.html',
+            href: 'invest', label: 'Invest', page: 'invest',
             icon: '<path d="M3 3v18h18"/><path d="m7 14 4-4 4 3 6-7"/><path d="M17 6h4v4"/>'
         },
         {
-            href: 'invite.html', label: 'Invite', page: 'invite.html',
+            href: 'invite', label: 'Invite', page: 'invite',
             icon: '<circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1z"/><path d="M16 5.2a3 3 0 0 1 0 5.6M18 14a5 5 0 0 1 3 4.6V20h-4"/>'
         },
         {
-            href: 'profile.html', label: 'Settings', page: 'profile.html',
+            href: 'profile', label: 'Settings', page: 'profile',
             icon: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'
         }
     ];
 
     if (!isAdminPage && user && user.is_admin) {
         links.push({
-            href: 'admin.html', label: 'Admin', page: 'admin.html',
+            href: 'admin', label: 'Admin', page: 'admin',
             icon: '<path d="M12 3 20 6v5c0 5-3.4 8.2-8 10-4.6-1.8-8-5-8-10V6z"/><path d="m9 12 2 2 4-4"/>'
         });
     }
@@ -555,7 +555,7 @@ async function dispatchBrowserPush(title, body) {
                     body,
                     icon: '/img/icon.png',
                     badge: '/img/icon.png',
-                    data: { url: '/home.html' }
+                    data: { url: '/home' }
                 });
                 return;
             }
@@ -669,7 +669,7 @@ function logoutUser() {
     .then(res => res.json())
     .then(data => {
         if (data.success) {
-            window.location.href = '/index.html';
+            window.location.href = '/';
         }
     })
     .catch(err => console.error('Logout error:', err));

@@ -97,7 +97,7 @@ let mainF = (e) => {
                     sessionStorage.removeItem('referrerId');
                     showToast('Registration successful! Redirecting...', 'success');
                     setTimeout(() => {
-                        window.location.href = '/profile.html';
+                        window.location.href = '/profile';
                     }, 1200);
                 } else {
                     showToast(data.error || 'Registration failed.', 'error');
@@ -183,9 +183,9 @@ let mainF = (e) => {
                     setTimeout(() => {
                         // If server indicated the user is an admin, go to admin dashboard
                         if (data.is_admin) {
-                            window.location.href = '/admin.html';
+                            window.location.href = '/admin';
                         } else {
-                            window.location.href = '/home.html';
+                            window.location.href = '/home';
                         }
                     }, 1000);
                 } else {
