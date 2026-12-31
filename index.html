@@ -126,7 +126,7 @@
                 <div class="carousel-caption">
                     <div class="carousel-caption-inner text-start p-3">
                         <p class="home-greeting mb-2 fs-5 fw-semibold">Good day!</p>
-                        <h1 class="display-1 text-capitalize text-white mb-4 fadeInUp animate__animated" data-animation="fadeInUp" data-delay="1.3s" style="animation-delay: 1.3s;">The most prestigious trading site worldwide.</h1>
+                        <h1 class="display-1 text-capitalize text-white mb-4 fadeInUp animate__animated" data-animation="fadeInUp" data-delay="1.3s" style="animation-delay: 1.3s;">Welcome to Side Hustle Trader</h1>
                         <p class="mb-5 fs-5 fadeInUp animate__animated" data-animation="fadeInUp" data-delay="1.5s" style="animation-delay: 1.5s;">Join us to start earning daily, 
                         </p>
                         <a class="btn btn-primary rounded-pill py-3 px-5 mb-4 me-4 fadeInUp animate__animated" data-animation="fadeInUp" data-delay="1.5s" style="animation-delay: 1.7s;" href="login">SignUp</a>
@@ -141,7 +141,7 @@
                 <div class="carousel-caption">
                     <div class="carousel-caption-inner text-center p-3">
                     <p class="home-greeting mb-2 fs-5 fw-semibold">Good day!</p>
-                        <h1 class="display-1 text-capitalize text-white mb-4">The most prestigious trading site worldwide.</h1>
+                        <h1 class="display-1 text-capitalize text-white mb-4">Welcome to Side Hustle Trader</h1>
                         <p class="mb-5 fs-5">Join us to start earning daily, 
                         </p>
                         <a class="btn btn-primary rounded-pill py-3 px-5 mb-4 me-4" href="login">SignUp</a>
@@ -156,7 +156,7 @@
                 <div class="carousel-caption">
                     <div class="carousel-caption-inner text-end p-3">
                     <p class="home-greeting mb-2 fs-5 fw-semibold">Good day!</p>
-                        <h1 class="display-1 text-capitalize text-white mb-4">The most prestigious trading site worldwide.</h1>
+                        <h1 class="display-1 text-capitalize text-white mb-4">Welcome to Side Hustle Trader</h1>
                         <p class="mb-5 fs-5">Join us to start earning daily, 
                         </p>
                         <a class="btn btn-primary rounded-pill py-3 px-5 mb-4 me-4" href="login">Sign Up</a>
@@ -245,11 +245,11 @@
             if (!greetingElements.length) return;
             const hour = new Date().getHours();
             const greetings = hour >= 5 && hour < 12
-                ? ['Good morning', 'A bright morning to you', 'Morning']
+                ? ['Good morning', 'Hi there', 'Hello There']
                 : hour >= 12 && hour < 17
-                    ? ['Good afternoon', 'A pleasant afternoon to you', 'Afternoon']
-                    : ['Good evening', 'A pleasant evening to you', 'Evening'];
-            const greeting = `${greetings[Math.floor(Math.random() * greetings.length)]}!`;
+                    ? ['Good afternoon', 'Hi there', 'Hello There']
+                    : ['Good evening', 'Hi there', 'Hello There'];
+            const greeting = `${greetings[Math.floor(Math.random() * greetings.length)]},`;
             greetingElements.forEach(element => { element.textContent = greeting; });
         })();
 

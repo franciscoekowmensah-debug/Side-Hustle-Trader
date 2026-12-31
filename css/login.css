@@ -107,7 +107,7 @@
   }
   .password-reset-card h1 { margin: 6px 0 12px; color: #181818; font-size: 28px; text-align: center; }
   .password-reset-card p { text-align: center; line-height: 1.6; }
-  .password-reset-eyebrow { margin: 0; color: #4B70E2; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+  .password-reset-eyebrow { margin: 0; color: #0ea5e9; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
   .password-reset-form { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 28px; }
   .password-reset-form label { align-self: flex-start; width: 100%; color: #4f565b; font-size: 12px; font-weight: 700; }
   .password-reset-form .form__input { width: 100%; }
@@ -131,13 +131,13 @@
     width: 16px;
     height: 16px;
     margin-top: 1px;
-    accent-color: #4B70E2;
+    accent-color: #0ea5e9;
   }
   .terms-link {
     padding: 0;
     border: 0;
     border-bottom: 1px solid currentColor;
-    color: #4B70E2;
+    color: #0ea5e9;
     background: transparent;
     font: inherit;
     cursor: pointer;
@@ -199,7 +199,7 @@
     letter-spacing: 0.5px;
     text-transform: uppercase;
   }
-  .terms-modal__eyebrow { color: #4B70E2; font-weight: 700; }
+  .terms-modal__eyebrow { color: #0ea5e9; font-weight: 700; }
   .terms-modal__updated { color: #8b9398; }
   .terms-modal__close {
     border: 0;
@@ -223,7 +223,7 @@
     border: 0;
     border-radius: 20px;
     color: #fff;
-    background: #4B70E2;
+    background: #0ea5e9;
     font-weight: 700;
     cursor: pointer;
   }
@@ -245,13 +245,13 @@
     width: 16px;
     height: 16px;
     margin-top: 1px;
-    accent-color: #4B70E2;
+    accent-color: #0ea5e9;
   }
   .privacy-link {
     padding: 0;
     border: 0;
     border-bottom: 1px solid currentColor;
-    color: #4B70E2;
+    color: #0ea5e9;
     background: transparent;
     font: inherit;
     cursor: pointer;
@@ -313,7 +313,7 @@
     letter-spacing: 0.5px;
     text-transform: uppercase;
   }
-  .privacy-modal__eyebrow { color: #4B70E2; font-weight: 700; }
+  .privacy-modal__eyebrow { color: #0ea5e9; font-weight: 700; }
   .privacy-modal__updated { color: #8b9398; }
   .privacy-modal__close {
     border: 0;
@@ -337,7 +337,7 @@
     border: 0;
     border-radius: 20px;
     color: #fff;
-    background: #4B70E2;
+    background: #0ea5e9;
     font-weight: 700;
     cursor: pointer;
   }
@@ -365,7 +365,7 @@
     font-weight: 700;
     font-size: 14px;
     letter-spacing: 1.15px;
-    background-color: #4B70E2;
+    background-color: #0ea5e9;
     color: #f9f9f9;
     box-shadow: 8px 8px 16px #d1d9e6, -8px -8px 16px #f9f9f9;
     border: none;

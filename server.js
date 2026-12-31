@@ -18,6 +18,7 @@ const FIRST_WITHDRAWAL_EARNINGS = 15;
 const MINIMUM_DEPOSIT = 20;
 const MAX_PROOF_SIZE = 5 * 1024 * 1024;
 const PASSWORD_RESET_TTL_MS = 60 * 60 * 1000;
+const SESSION_IDLE_TIMEOUT_MS = 2 * 60 * 60 * 1000;
 const MAX_PLAN_CALLS = 50;
 const FX_CACHE_TTL_MS = 10 * 60 * 1000;
 const FX_PROVIDER_URL = process.env.FX_PROVIDER_URL || 'https://open.er-api.com/v6/latest/USD';
@@ -74,13 +75,52 @@ app.use(session({
     secret: sessionSecret,
     resave: false,
     saveUninitialized: false,
+    rolling: false,
     cookie: {
-        maxAge: 24 * 60 * 60 * 1000,
+        maxAge: SESSION_IDLE_TIMEOUT_MS,
         httpOnly: true,
         sameSite: 'lax',
         secure: process.env.NODE_ENV === 'production'
     }
 }));
+app.use((req, res, next) => {
+    if (!req.session.userId) {
+        return next();
+    }
+
+    const now = Date.now();
+    const lastActivityAt = req.session.lastActivityAt;
+    if (typeof lastActivityAt === 'number' && now - lastActivityAt >= SESSION_IDLE_TIMEOUT_MS) {
+        return req.session.destroy(err => {
+            if (err) {
+                return next(err);
+            }
+
+            res.clearCookie('connect.sid', {
+                path: '/',
+                sameSite: 'lax',
+                secure: process.env.NODE_ENV === 'production'
+            });
+            req.session = null;
+            if (req.path.startsWith('/api/')) {
+                return res.status(401).json({ error: 'Session expired. Please sign in again.' });
+            }
+            next();
+        });
+    }
+
+    const isBackgroundPoll = req.method === 'GET' && (
+        req.path === '/api/notifications' ||
+        req.path === '/api/market/quotes' ||
+        req.path.startsWith('/api/market/candles/') ||
+        req.path === '/api/predictions'
+    );
+    if (!isBackgroundPoll || typeof lastActivityAt !== 'number') {
+        req.session.lastActivityAt = now;
+    }
+
+    next();
+});
 
 // Browser sessions must not be usable by cross-site state-changing requests.
 app.use((req, res, next) => {
@@ -112,6 +152,7 @@ function establishSession(req, userId, callback) {
     req.session.regenerate(err => {
         if (err) return callback(err);
         req.session.userId = userId;
+        req.session.lastActivityAt = Date.now();
         callback(null);
     });
 }
