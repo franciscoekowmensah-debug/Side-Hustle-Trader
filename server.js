@@ -1574,7 +1574,7 @@ app.get('/api/admin/users/:id', isAdmin, (req, res) => {
 // Delete user account
 app.delete('/api/admin/users/:id', isAdmin, (req, res) => {
     const userId = req.params.id;
-    if (Number(userId) === req.session.userId) {
+    if (userId === req.session.userId) {
         return res.status(400).json({ error: 'You cannot delete your own admin account.' });
     }
     db.run(`DELETE FROM users WHERE id = ?`, [userId], function(err) {
